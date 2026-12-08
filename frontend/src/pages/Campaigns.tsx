@@ -75,7 +75,7 @@ export default function Campaigns() {
           <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
         ) : isError ? (
           <div role="alert" className="surface py-16 text-center text-sm text-destructive">
-            Unable to load marketing campaigns from PocketBase.
+            Unable to load marketing campaigns.
           </div>
         ) : campaigns.length === 0 ? (
           <div className="surface py-20 text-center">

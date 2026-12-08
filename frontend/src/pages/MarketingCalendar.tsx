@@ -465,7 +465,7 @@ export default function MarketingCalendar() {
           </>
         ) : isError ? (
           <div role="alert" className="surface py-16 text-center text-sm text-destructive">
-            Unable to load the marketing calendar from PocketBase.
+            Unable to load the marketing calendar.
           </div>
         ) : (
           /* ── List view ──────────────────────────────────────────────────── */

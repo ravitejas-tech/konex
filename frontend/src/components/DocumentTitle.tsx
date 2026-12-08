@@ -29,7 +29,7 @@ export default function DocumentTitle() {
   useEffect(() => {
     const match = TITLES.filter(([prefix]) => pathname === prefix || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`))
       .sort((a, b) => b[0].length - a[0].length)[0]
-    document.title = match ? `${match[1]} · Scoutr` : 'Scoutr'
+    document.title = match ? `${match[1]} · Konex` : 'Konex'
   }, [pathname])
   return null
 }

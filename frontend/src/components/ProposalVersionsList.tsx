@@ -1,4 +1,4 @@
-import { Download, Eye, Layers, ListChecks } from 'lucide-react'
+import { Eye, Layers } from 'lucide-react'
 import type { ProposalVersion } from '../types'
 import { formatDateTime } from '../utils/date'
 
@@ -8,13 +8,12 @@ const fmt = (d?: string) =>
 interface ProposalVersionsListProps {
   versions: ProposalVersion[]
   isLoading: boolean
-  onDownloadPdf: (v: ProposalVersion) => void
   onViewEmail: (v: ProposalVersion) => void
 }
 
 /** Every version sent for this proposal (newest first): what changed, who
- *  approved and sent it, and the exact PDF the client received. */
-export default function ProposalVersionsList({ versions, isLoading, onDownloadPdf, onViewEmail }: ProposalVersionsListProps) {
+ *  approved and sent it, and the email the client received. */
+export default function ProposalVersionsList({ versions, isLoading, onViewEmail }: ProposalVersionsListProps) {
   if (isLoading) return <p className="text-sm text-muted-foreground py-10 text-center">Loading versions…</p>
   if (versions.length === 0) {
     return (
@@ -44,31 +43,15 @@ export default function ProposalVersionsList({ versions, isLoading, onDownloadPd
 
           {v.change_note && <p className="text-sm mt-2">{v.change_note}</p>}
 
-          {v.changes.length > 0 && (
-            <div className="mt-2">
-              <p className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1 mb-0.5">
-                <ListChecks size={11} /> Changes from v{v.version_number - 1}
-              </p>
-              <ul className="text-xs text-foreground space-y-0.5 list-disc ml-4">
-                {v.changes.map((c) => <li key={c}>{c}</li>)}
-              </ul>
-            </div>
-          )}
-
           {v.sent_at && (
             <div className="flex items-center justify-between gap-3 flex-wrap mt-3 pt-3 border-t border-border">
               <p className="text-[11px] text-muted-foreground">
                 Sent by {v.sent_by_name || '—'}
                 {v.approver_name ? ` · approved by ${v.approver_name}` : ''}
               </p>
-              <div className="flex items-center gap-3">
-                <button onClick={() => onViewEmail(v)} className="flex items-center gap-1 text-[11px] text-primary hover:underline font-medium">
-                  <Eye size={11} /> View email
-                </button>
-                <button onClick={() => onDownloadPdf(v)} className="flex items-center gap-1 text-[11px] text-primary hover:underline font-medium">
-                  <Download size={11} /> {v.pdf_filename || `Proposal v${v.version_number} PDF`}
-                </button>
-              </div>
+              <button onClick={() => onViewEmail(v)} className="flex items-center gap-1 text-[11px] text-primary hover:underline font-medium">
+                <Eye size={11} /> View email
+              </button>
             </div>
           )}
         </li>

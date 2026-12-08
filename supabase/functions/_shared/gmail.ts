@@ -1,0 +1,124 @@
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const TEMPLATE_TOKEN = /\{\s*([a-zA-Z0-9_]+)\s*\}/g
+
+export async function refreshGmailAccessToken(clientId: string, clientSecret: string, refreshToken: string): Promise<string> {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  })
+  let result: { access_token?: string; error?: string }
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error(`token endpoint returned an invalid response (HTTP ${response.status})`)
+  }
+  if (!response.ok || !result.access_token) {
+    throw new Error(`${result.error || 'token exchange rejected'} (HTTP ${response.status})`)
+  }
+  return result.access_token
+}
+
+export async function sendGmailMessage(accessToken: string, raw: string, threadId = ''): Promise<{ id: string; threadId: string }> {
+  const body: Record<string, string> = { raw }
+  if (threadId) body.threadId = threadId
+  const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 4096).trim()
+    throw new Error(`Gmail API rejected message (HTTP ${response.status}): ${detail}`)
+  }
+  const sent = await response.json().catch(() => ({}))
+  return { id: String(sent.id ?? ''), threadId: String(sent.threadId ?? '') }
+}
+
+export function emailSafeFormat(template: string, variables: Record<string, string>): string {
+  return template.replace(TEMPLATE_TOKEN, (match, token: string) => {
+    for (const [key, value] of Object.entries(variables)) {
+      if (key.toLowerCase() === token.toLowerCase()) return value
+    }
+    return match
+  })
+}
+
+export function qEncode(value: string): string {
+  if (/^[\x20-\x7e\t]*$/.test(value)) return value
+  const bytes = new TextEncoder().encode(value)
+  let out = ''
+  for (const b of bytes) {
+    const ch = String.fromCharCode(b)
+    if (b === 0x20) out += '_'
+    else if (/[A-Za-z0-9!*+\-/]/.test(ch)) out += ch
+    else out += '=' + b.toString(16).toUpperCase().padStart(2, '0')
+  }
+  return `=?UTF-8?q?${out}?=`
+}
+
+export function base64Lines(content: Uint8Array | string): string {
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  const encoded = btoa(binary)
+  const lines: string[] = []
+  for (let i = 0; i < encoded.length; i += 76) lines.push(encoded.slice(i, i + 76))
+  return lines.length ? lines.join('\r\n') + '\r\n' : ''
+}
+
+export function base64URL(content: string | Uint8Array): string {
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export function isValidEmail(value: string): boolean {
+  return EMAIL_PATTERN.test(value) && !/[\r\n<>,;"]/.test(value)
+}
+
+export function buildEmailBlastMessage(
+  variables: Record<string, string>,
+  subject: string,
+  bodyHTML: string,
+  bodyText: string,
+  senderName: string,
+  senderEmail: string,
+): string {
+  const email = (variables.email ?? '').trim()
+  if (!isValidEmail(email) || email !== variables.email?.trim()) throw new Error('invalid recipient email address')
+  const sender = senderEmail.trim()
+  if (!isValidEmail(sender) || sender !== senderEmail) throw new Error('invalid sender email address')
+  variables.sender_name = senderName
+  variables.sender_email = senderEmail
+  subject = emailSafeFormat(subject, variables)
+  bodyHTML = emailSafeFormat(bodyHTML, variables)
+  bodyText = emailSafeFormat(bodyText, variables)
+  let message = ''
+  message += `To: ${qEncode(emailSafeFormat(variables.name ?? '', variables))} <${email}>\r\n`
+  message += `From: ${qEncode(senderName)} <${senderEmail}>\r\n`
+  message += `Subject: ${qEncode(subject)}\r\n`
+  message += 'MIME-Version: 1.0\r\n'
+  if (bodyText !== '') {
+    const boundary = `konex-alt-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+    message += `Content-Type: multipart/alternative; boundary="${boundary}"\r\n\r\n`
+    message += `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
+    message += base64Lines(bodyText)
+    message += `--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
+    message += base64Lines(bodyHTML)
+    message += `--${boundary}--\r\n`
+  } else {
+    message += 'Content-Type: text/html; charset=UTF-8\r\n'
+    message += 'Content-Transfer-Encoding: base64\r\n\r\n'
+    message += base64Lines(bodyHTML)
+  }
+  return base64URL(message)
+}

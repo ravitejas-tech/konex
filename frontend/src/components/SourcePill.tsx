@@ -9,7 +9,7 @@ interface SourceStyle {
 
 const NEUTRAL = 'bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20'
 
-/** Short label and colour for the sources Scoutr itself writes; anything else stays neutral. */
+/** Short label and colour for the sources Konex itself writes; anything else stays neutral. */
 const sourceStyle = (source: string): SourceStyle => {
   const value = source.trim()
   const key = value.toLowerCase()

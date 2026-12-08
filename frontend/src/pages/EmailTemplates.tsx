@@ -426,7 +426,7 @@ export default function EmailTemplates() {
             </div>
           ) : isError ? (
             <div role="alert" className="py-16 text-center text-sm text-destructive">
-              Unable to load email templates from PocketBase.
+              Unable to load email templates.
             </div>
           ) : filteredTemplates.length === 0 ? (
             <div className="surface p-12 text-center max-w-lg mx-auto">

@@ -1,4 +1,5 @@
-import { createRecord, deleteRecord, escapeFilterValue, listRecords, updateRecord } from './records'
+import api from './client'
+import { countRecords, createRecord, deleteRecord, listRecords, updateRecord } from './records'
 import type { ModuleDef, Role, User } from '../types'
 
 export type PocketBaseRole = Omit<Role, 'id'> & { id: string }
@@ -34,23 +35,21 @@ export async function listUsers(): Promise<PocketBaseUser[]> {
 export async function createUser(
   body: UserWritePayload & { password: string; created?: string },
 ): Promise<PocketBaseUser> {
-  return createRecord<PocketBaseUser>('users', {
-    ...body,
-    passwordConfirm: body.password,
-  })
+  const { created: _created, ...payload } = body
+  const { data } = await api.post<PocketBaseUser>('/users', payload)
+  return data
 }
 
 export async function updateUser(
   id: string | number,
   body: Partial<UserWritePayload> & { password?: string },
 ): Promise<PocketBaseUser> {
-  const payload: Record<string, unknown> = { ...body }
-  if (body.password) payload.passwordConfirm = body.password
-  return updateRecord<PocketBaseUser>('users', id, payload)
+  const { data } = await api.patch<PocketBaseUser>(`/users/${encodeURIComponent(String(id))}`, body)
+  return data
 }
 
-export function removeUser(id: string | number): Promise<void> {
-  return deleteRecord('users', id)
+export async function removeUser(id: string | number): Promise<void> {
+  await api.delete(`/users/${encodeURIComponent(String(id))}`)
 }
 
 export function createRole(body: Omit<PocketBaseRole, 'id'>): Promise<PocketBaseRole> {
@@ -68,11 +67,8 @@ export async function removeRole(id: string | number): Promise<void> {
   const role = (await listRoles()).find((item) => item.id === String(id))
   if (role?.is_system) throw new Error('System roles cannot be deleted')
   if (role) {
-    const users = await listRecords<PocketBaseUser>('users', {
-      filter: `role = ${escapeFilterValue(role.id)}`,
-      fields: 'id',
-    })
-    if (users.length) throw new Error('Reassign users before deleting this role')
+    const users = await countRecords('users', (q) => q.eq('role', role.id))
+    if (users) throw new Error('Reassign users before deleting this role')
   }
   await deleteRecord('roles', id)
 }

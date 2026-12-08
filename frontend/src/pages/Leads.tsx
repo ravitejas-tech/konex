@@ -366,7 +366,7 @@ export default function Leads() {
             <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
           ) : isError ? (
             <div role="alert" className="py-16 text-center text-sm text-destructive">
-              Unable to load leads from PocketBase. Check your access and connection, then retry.
+              Unable to load leads. Check your access and connection, then retry.
             </div>
           ) : !leads.length ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
@@ -443,7 +443,7 @@ export default function Leads() {
                           disabled
                           onClick={() => navigate(`/leads/${lead.id}/vpi`)}
                           className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 border border-border rounded-lg hover:bg-muted transition-colors whitespace-nowrap"
-                          title="VPI scoring is not yet migrated to PocketBase"
+                          title="VPI scoring is not available yet"
                         >
                           <BarChart3 size={13} />
                           Evaluate VPI

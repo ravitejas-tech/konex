@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Eye,
   Mail,
@@ -9,17 +9,8 @@ import {
   Calendar,
   Sun,
   Moon,
-  ExternalLink,
-  Layers,
 } from 'lucide-react'
 import type { Lead, SenderAccount } from '../types'
-import type { ThobProposalData } from '../types/thob_proposal'
-import { renderProposalHtml } from '../lib/renderProposalHtml'
-import type { PdfEditorSection } from './LiveProposalPDFEditor'
-
-// Rendered page width (8.5in) plus the document's 10px side padding
-const PDF_DOC_WIDTH_PX = 816 + 20
-const PDF_SECTIONS: PdfEditorSection[] = ['meta', 'scope', 'pricing', 'billing', 'signatures']
 
 const fmtSize = (b: number) =>
   b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`
@@ -148,9 +139,6 @@ export interface LiveProposalPreviewProps {
   reminder?: string
   mode?: 'template' | 'write'
   templateId?: string | number
-  pdfData?: ThobProposalData | null
-  /** Opens the full editor, on the clicked page's section when there is one */
-  onOpenCustomizer?: (section?: PdfEditorSection) => void
 }
 
 export default function LiveProposalPreview({
@@ -165,47 +153,8 @@ export default function LiveProposalPreview({
   reminder = '',
   mode = 'template',
   templateId = 0,
-  pdfData = null,
-  onOpenCustomizer,
 }: LiveProposalPreviewProps) {
-  const [activeView, setActiveView] = useState<'pdf' | 'email'>(pdfData ? 'pdf' : 'email')
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark')
-  const pdfFrameRef = useRef<HTMLIFrameElement>(null)
-
-  // Scale the whole document to the panel instead of letting pages shrink: a narrower
-  // page re-wraps the text and its fixed-height page then cuts clauses off.
-  const fitPdfToFrame = () => {
-    const frame = pdfFrameRef.current
-    const body = frame?.contentDocument?.body
-    if (!frame || !body || !frame.clientWidth) return
-    body.style.setProperty('zoom', String(Math.min(1, frame.clientWidth / PDF_DOC_WIDTH_PX)))
-  }
-
-  useEffect(() => {
-    const frame = pdfFrameRef.current
-    if (!frame) return
-    const observer = new ResizeObserver(fitPdfToFrame)
-    observer.observe(frame)
-    return () => observer.disconnect()
-  }, [activeView])
-
-  // A click on a page inside the preview opens the editor on that page's section
-  useEffect(() => {
-    if (!onOpenCustomizer) return
-    const handleMessage = (e: MessageEvent) => {
-      if (e.source !== pdfFrameRef.current?.contentWindow || e.data?.type !== 'THOB_PDF_SECTION_CLICK') return
-      const section = e.data.section as PdfEditorSection
-      onOpenCustomizer(PDF_SECTIONS.includes(section) ? section : undefined)
-    }
-    window.addEventListener('message', handleMessage)
-    return () => window.removeEventListener('message', handleMessage)
-  }, [onOpenCustomizer])
-
-  // Real-time compiled PDF HTML
-  const compiledPdfHtml = useMemo(() => {
-    if (!pdfData) return ''
-    return renderProposalHtml(pdfData)
-  }, [pdfData])
 
   // Real-time populated dynamic preview values
   const populatedSubject = useMemo(
@@ -247,7 +196,7 @@ export default function LiveProposalPreview({
                 ? 'bg-[#F97316]/20 text-[#F97316]'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
-            title="Dark Mode Document"
+            title="Dark Mode Email"
           >
             <Moon size={13} />
           </button>
@@ -265,83 +214,7 @@ export default function LiveProposalPreview({
         </div>
       </div>
 
-      {/* View Switcher: PDF Document vs Email View */}
-      {pdfData && (
-        <div className="flex items-center justify-between gap-2 p-1 bg-[#1C1917] rounded-xl border border-[#44403C]">
-          <div className="flex gap-1 flex-1">
-            <button
-              type="button"
-              onClick={() => setActiveView('pdf')}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeView === 'pdf'
-                  ? 'bg-orange-500 text-white shadow-sm'
-                  : 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
-              }`}
-            >
-              <Layers size={13} />
-              <span>13-Page PDF Document</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('email')}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeView === 'email'
-                  ? 'bg-orange-500 text-white shadow-sm'
-                  : 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
-              }`}
-            >
-              <Mail size={13} />
-              <span>Email Body View</span>
-            </button>
-          </div>
-          {onOpenCustomizer && (
-            <button
-              type="button"
-              onClick={() => onOpenCustomizer()}
-              className="px-2.5 py-1.5 text-xs font-semibold text-orange-400 hover:text-orange-300 hover:bg-orange-500/10 rounded-lg flex items-center gap-1 shrink-0"
-              title="Open full interactive PDF editor"
-            >
-              <ExternalLink size={12} />
-              <span className="hidden sm:inline">Customize PDF</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Dynamic View: PDF Preview or Email Preview */}
-      {activeView === 'pdf' && pdfData ? (
-        <div className="border border-[#44403C] rounded-xl overflow-hidden shadow-inner bg-[#18181B] flex flex-col">
-          <div className="bg-[#292524]/80 px-3.5 py-2 border-b border-[#44403C] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-semibold text-stone-200">Live Reflow PDF Preview</span>
-              <span className="text-[10px] font-mono bg-stone-800 px-2 py-0.5 rounded text-orange-400">
-                {pdfData?.proposal_number || '13-Page'}
-              </span>
-            </div>
-            {onOpenCustomizer && (
-              <button
-                type="button"
-                onClick={() => onOpenCustomizer()}
-                className="text-[11px] font-semibold text-orange-400 hover:underline flex items-center gap-1"
-              >
-                <span>Edit All 13 Pages</span>
-                <ExternalLink size={11} />
-              </button>
-            )}
-          </div>
-          <div className="h-[520px] bg-[#121214] p-1.5 overflow-hidden relative">
-            <iframe
-              ref={pdfFrameRef}
-              srcDoc={compiledPdfHtml}
-              onLoad={fitPdfToFrame}
-              className="w-full h-full border-none rounded-lg bg-white shadow-2xl"
-              title="Live 13-Page PDF Preview — click a page to edit it"
-            />
-          </div>
-        </div>
-      ) : (
-      /* Email Inbox Preview Card */
+      {/* Email Inbox Preview Card */}
       <div className="border border-[#44403C] rounded-xl overflow-hidden shadow-inner bg-[#1C1917]">
         {/* Email Envelope Header */}
         <div className="bg-[#292524]/70 p-3.5 border-b border-[#44403C] text-xs space-y-2 select-none">
@@ -504,7 +377,6 @@ export default function LiveProposalPreview({
           </div>
         )}
       </div>
-      )}
     </div>
   )
 }

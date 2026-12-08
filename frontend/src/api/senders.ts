@@ -1,22 +1,23 @@
 import api from './client'
-import { deleteRecord, listRecords, updateRecord } from './records'
 import type { SenderAccount } from '../types'
 
 export type PocketBaseSenderAccount = Omit<SenderAccount, 'id'> & { id: string }
 
-export function listSenders(): Promise<PocketBaseSenderAccount[]> {
-  return listRecords<PocketBaseSenderAccount>('sender_accounts', { sort: 'created' })
+export async function listSenders(): Promise<PocketBaseSenderAccount[]> {
+  const { data } = await api.get<PocketBaseSenderAccount[]>('/senders')
+  return data
 }
 
-export function updateSender(
+export async function updateSender(
   id: string,
   data: Partial<Pick<PocketBaseSenderAccount, 'name' | 'is_default'>>,
 ): Promise<PocketBaseSenderAccount> {
-  return updateRecord<PocketBaseSenderAccount>('sender_accounts', id, data)
+  const { data: sender } = await api.patch<PocketBaseSenderAccount>(`/senders/${encodeURIComponent(id)}`, data)
+  return sender
 }
 
-export function deleteSender(id: string): Promise<void> {
-  return deleteRecord('sender_accounts', id)
+export async function deleteSender(id: string): Promise<void> {
+  await api.delete(`/senders/${encodeURIComponent(id)}`)
 }
 
 export async function startGmailConnection(

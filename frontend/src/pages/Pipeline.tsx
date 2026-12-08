@@ -15,7 +15,6 @@ import Papa from 'papaparse';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { formatDateTime } from '../utils/date';
-import { CommercialAmountField } from '../components/DealProposalSection';
 import DealProposalEditor from '../components/DealProposalEditor';
 import { useDealProposalEditor } from '../lib/useDealProposalEditor';
 import PipelineSummaryBar from '../components/PipelineSummaryBar';
@@ -49,12 +48,12 @@ const CustomCheckbox = ({ checked, onChange }: { checked: boolean, onChange: () 
 const Pipeline: React.FC = () => {
   const navigate = useNavigate();
   const [view, setView] = useState<'board' | 'list'>(() => {
-    const saved = localStorage.getItem('scoutr_deals_view');
+    const saved = localStorage.getItem('konex_deals_view');
     return (saved === 'board' || saved === 'list') ? saved : 'list';
   });
 
   useEffect(() => {
-    localStorage.setItem('scoutr_deals_view', view);
+    localStorage.setItem('konex_deals_view', view);
   }, [view]);
 
   const [deals, setDeals] = useState<PipelineItem[]>([]);
@@ -64,32 +63,32 @@ const Pipeline: React.FC = () => {
   
   // Filtering
   const [activeFilter, setActiveFilterState] = useState<string>(() => {
-    const saved = localStorage.getItem('scoutr_deals_active_filter');
+    const saved = localStorage.getItem('konex_deals_active_filter');
     return saved || 'All deals';
   });
   const setActiveFilter = (filter: string) => {
     setActiveFilterState(filter);
-    localStorage.setItem('scoutr_deals_active_filter', filter);
+    localStorage.setItem('konex_deals_active_filter', filter);
   };
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
   
   // Section Filter: Outreach vs Proposals
   const [sectionFilter, setSectionFilterState] = useState<'all' | 'outreach' | 'proposals'>(() => {
-    const saved = localStorage.getItem('scoutr_deals_section');
+    const saved = localStorage.getItem('konex_deals_section');
     return (saved === 'outreach' || saved === 'proposals' || saved === 'all') ? saved : 'all';
   });
   const setSectionFilter = (section: 'all' | 'outreach' | 'proposals') => {
     setSectionFilterState(section);
-    localStorage.setItem('scoutr_deals_section', section);
+    localStorage.setItem('konex_deals_section', section);
   };
 
   const [selectedTagFilter, setSelectedTagFilterState] = useState<string>(() => {
-    const saved = localStorage.getItem('scoutr_deals_tag_filter');
+    const saved = localStorage.getItem('konex_deals_tag_filter');
     return saved || 'all';
   });
   const setSelectedTagFilter = (tag: string) => {
     setSelectedTagFilterState(tag);
-    localStorage.setItem('scoutr_deals_tag_filter', tag);
+    localStorage.setItem('konex_deals_tag_filter', tag);
   };
 
   const [proposalPrompt, setProposalPrompt] = useState<PipelineItem | null>(null);
@@ -138,7 +137,7 @@ const Pipeline: React.FC = () => {
   const [editingDealId, setEditingDealId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<PipelineItem>>({});
   const editingDeal = deals.find(d => d.id === editingDealId) || null;
-  // Proposal & commercial details of the deal being edited (shared with the deal page)
+  // Proposal details of the deal being edited (shared with the deal page)
   const proposalEditor = useDealProposalEditor(editingDeal);
   // Proposal of the deal being edited (Proposal Sent): saved record + what the form holds
   const [isSaving, setIsSaving] = useState(false);
@@ -372,8 +371,7 @@ const Pipeline: React.FC = () => {
       tags: deal.tags
     });
     setEditingDealId(deal.id);
-    // Added before the PDF filled the deal's company: take it from the proposal (saved on Save)
-    proposalEditor.load(deal, (company) => setEditForm(prev => (prev.company?.trim() ? prev : { ...prev, company })));
+    proposalEditor.load(deal);
   };
 
   const closeEditPanel = () => {
@@ -412,7 +410,7 @@ const Pipeline: React.FC = () => {
     try {
       const payload = {
         ...editForm,
-        amount: proposalEditor.amount ?? (editForm.amount ? parseFloat(editForm.amount as any) : null),
+        amount: editForm.amount ? parseFloat(editForm.amount as any) : null,
         expected_close_date: editForm.expected_close_date ? new Date(editForm.expected_close_date).toISOString() : null,
         deployment_target: editForm.deployment_target ? new Date(editForm.deployment_target).toISOString() : null,
         project_start_date: editForm.project_start_date ? new Date(editForm.project_start_date).toISOString() : null,
@@ -999,23 +997,19 @@ const Pipeline: React.FC = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Deal Amount</label>
-              {proposalEditor.amount != null ? (
-                <CommercialAmountField total={proposalEditor.amount} />
-              ) : (
-                <div className="flex">
-                  <div className="bg-muted border border-border rounded-l-md px-3 py-2 text-sm text-muted-foreground flex items-center justify-center w-20">
-                    INR (₹)
-                  </div>
-                  <input 
-                    type="number" 
-                    name="amount"
-                    value={(editForm as any).amount || ''}
-                    onChange={handleChange}
-                    placeholder="0.00"
-                    className="flex-1 rounded-r-md border border-l-0 border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+              <div className="flex">
+                <div className="bg-muted border border-border rounded-l-md px-3 py-2 text-sm text-muted-foreground flex items-center justify-center w-20">
+                  INR (₹)
                 </div>
-              )}
+                <input 
+                  type="number" 
+                  name="amount"
+                  value={(editForm as any).amount || ''}
+                  onChange={handleChange}
+                  placeholder="0.00"
+                  className="flex-1 rounded-r-md border border-l-0 border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Expected Close</label>
@@ -1078,7 +1072,7 @@ const Pipeline: React.FC = () => {
         </div>
         
 
-        {/* Proposal & Commercial Details (Proposal Sent) */}
+        {/* Proposal Details (Proposal Sent) */}
         {editingDeal && (
           <DealProposalEditor editor={proposalEditor} dealId={editingDeal.id} form={editForm} setForm={setEditForm} />
         )}
@@ -1488,7 +1482,6 @@ const Pipeline: React.FC = () => {
             if (params.leadEmail) q.set('lead_email', params.leadEmail);
             if (params.amount) q.set('amount', String(params.amount));
             if (params.templateId) q.set('template_id', String(params.templateId));
-            if (params.sowTemplateId) q.set('sow_template_id', params.sowTemplateId);
             navigate(`/proposals/new?${q.toString()}`);
           }}
         />

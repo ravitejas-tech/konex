@@ -1,5 +1,5 @@
-import api from './client'
-import { deleteRecord, listRecords, updateRecord } from './records'
+import { BUCKETS, publicFileUrl, removeRecordFiles, uploadRecordFile } from '../lib/supabase'
+import { createRecord, deleteRecord, getRecord, listRecords, updateRecord } from './records'
 
 export interface DesignSettings {
   id: string
@@ -19,13 +19,17 @@ export interface BrandAsset {
   created?: string
 }
 
-/** URL of a stored file, optionally a server-made thumbnail such as "400x0". */
-export function fileUrl(collection: string, recordId: string, filename: string, thumb?: string): string {
-  return `/api/files/${collection}/${recordId}/${encodeURIComponent(filename)}${thumb ? `?thumb=${thumb}` : ''}`
+const COLLECTION_BUCKETS: Record<string, string> = {
+  brand_assets: BUCKETS.brandAssets,
+  social_posts: BUCKETS.socialPosts,
+}
+
+export function fileUrl(collection: string, recordId: string, filename: string, _thumb?: string): string {
+  return publicFileUrl(COLLECTION_BUCKETS[collection] ?? collection, recordId, filename)
 }
 
 export async function getDesignSettings(): Promise<DesignSettings | null> {
-  const items = await listRecords<DesignSettings>('design_settings', { filter: "name = 'default'" })
+  const items = await listRecords<DesignSettings>('design_settings', { filter: (q) => q.eq('name', 'default') })
   return items[0] ?? null
 }
 
@@ -38,17 +42,28 @@ export function listBrandAssets(): Promise<BrandAsset[]> {
 }
 
 export async function uploadBrandAsset(file: File, sort_order: number): Promise<BrandAsset> {
-  const form = new FormData()
-  form.append('image', file)
-  form.append('name', file.name.replace(/\.[^.]+$/, ''))
-  form.append('is_active', 'true')
-  form.append('sort_order', String(sort_order))
-  const { data } = await api.post<BrandAsset>('/collections/brand_assets/records', form)
-  return data
+  const id = crypto.randomUUID()
+  const image = await uploadRecordFile(BUCKETS.brandAssets, id, file)
+  try {
+    return await createRecord<BrandAsset>('brand_assets', {
+      id,
+      image,
+      name: file.name.replace(/\.[^.]+$/, ''),
+      is_active: true,
+      sort_order,
+    })
+  } catch (error) {
+    await removeRecordFiles(BUCKETS.brandAssets, id, [image]).catch(() => undefined)
+    throw error
+  }
 }
 
 export function updateBrandAsset(id: string, body: Partial<Pick<BrandAsset, 'name' | 'description' | 'is_active' | 'sort_order'>>): Promise<BrandAsset> {
   return updateRecord<BrandAsset>('brand_assets', id, body)
 }
 
-export const deleteBrandAsset = (id: string) => deleteRecord('brand_assets', id)
+export async function deleteBrandAsset(id: string): Promise<void> {
+  const asset = await getRecord<BrandAsset>('brand_assets', id, 'id,image')
+  await deleteRecord('brand_assets', id)
+  await removeRecordFiles(BUCKETS.brandAssets, id, [asset.image]).catch(() => undefined)
+}

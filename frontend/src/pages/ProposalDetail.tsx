@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -13,14 +13,12 @@ import { useAuthStore } from '../store/auth'
 import type { ProposalActivityType, Assignee, ProposalStatus, InvoiceStatus, ThreadMessage, ProposalVersion } from '../types'
 import type { NativeProposal as Proposal, NativeProposalActivity as ProposalActivity, NativeProposalStatus as ProposalStatusDef } from '../api/proposals'
 import ProposalApprovalBanner from '../components/ProposalApprovalBanner'
-import LiveProposalPDFEditor from '../components/LiveProposalPDFEditor'
 import ProposalRevisionPanel from '../components/ProposalRevisionPanel'
 import ProposalVersionsList from '../components/ProposalVersionsList'
 import { statusChip, statusLabel, isOpenStatus } from '../lib/proposalStatus'
-import { canStartRevision, isRevisionDraft, hasVersions, versionLabel } from '../lib/proposalVersions'
+import { canStartRevision, isRevisionDraft, hasVersions } from '../lib/proposalVersions'
 import { formatDateTime, formatDate } from '../utils/date'
-import { openProposalPdf, proposalCompany } from '../lib/proposalDetails'
-import { parsePdfData, commercialTotal } from '../lib/dealProposal'
+import { openSavedAttachment } from '../lib/proposalDetails'
 
 const INVOICE_STEPS: InvoiceStatus[] = ['pending', 'generated', 'sent', 'completed']
 const INVOICE_LABELS: Record<InvoiceStatus, string> = {
@@ -37,11 +35,9 @@ const parseEmails = (raw: string) => raw.split(/[,;\s]+/).map((e) => e.trim()).f
 const MAX_ATTACH_BYTES = 15 * 1024 * 1024
 const fmtSize = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`)
 
-/** Date-only values (a proposal sent outside Scoutr) are stored as midnight UTC — no time to show. */
+/** Date-only values (a proposal sent outside Konex) are stored as midnight UTC — no time to show. */
 const fmtDay = (d?: string) =>
   d ? formatDate(d, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—'
-const money = (symbol: string | undefined, n: number | undefined) =>
-  `${symbol || '₹'} ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(n) || 0)}`
 
 const fmt = (d?: string) =>
   d ? formatDateTime(d, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
@@ -135,7 +131,6 @@ export default function ProposalDetail() {
   const [fuBody, setFuBody] = useState('')
   const [fuCc, setFuCc] = useState('')
   const [fuFiles, setFuFiles] = useState<File[]>([])
-  const [fuAttachPdf, setFuAttachPdf] = useState(false)
   const [fuAttachmentError, setFuAttachmentError] = useState('')
   const fuFileRef = useRef<HTMLInputElement>(null)
   const [schedDeadline, setSchedDeadline] = useState('')
@@ -147,8 +142,6 @@ export default function ProposalDetail() {
   const [handoverTo, setHandoverTo] = useState('')
   const [pmAssignee, setPmAssignee] = useState('')
   const [emailView, setEmailView] = useState<EmailView | null>(null)
-  const [sigViewModal, setSigViewModal] = useState<{ signatureUrl?: string; stampUrl?: string; approver?: string } | null>(null)
-  const [livePdfOpen, setLivePdfOpen] = useState(false)
 
   useEffect(() => {
     if (proposal) {
@@ -198,7 +191,6 @@ export default function ProposalDetail() {
         body_html: `<div>${fuBody.replace(/\n/g, '<br/>')}</div>`,
         cc_emails: parseEmails(fuCc),
         bcc_emails: [],
-        attach_proposal_pdf: fuAttachPdf,
       }))
       fuFiles.forEach((f) => fd.append('files', f))
       return api.post(`/proposals/${id}/follow-up`, fd)
@@ -207,7 +199,7 @@ export default function ProposalDetail() {
       invalidate()
       qc.invalidateQueries({ queryKey: ['proposal-thread', id] })
       toast.success('Follow-up sent')
-      setFuBody(''); setFuFiles([]); setFuAttachPdf(false); setPanel(null)
+      setFuBody(''); setFuFiles([]); setPanel(null)
     },
     onError: onErr,
   })
@@ -290,23 +282,10 @@ export default function ProposalDetail() {
     mutationFn: () => api.post(`/proposals/${id}/revise`),
     onSuccess: () => {
       invalidate()
-      toast.success('Revision started — the PDF is unlocked for edits')
-      setLivePdfOpen(true)
+      toast.success('Revision started')
     },
     onError: onErr,
   })
-
-  const downloadVersionPdf = async (v: ProposalVersion) => {
-    try {
-      const res = await api.get(`/proposals/${id}/versions/${v.version_number}/pdf`, { responseType: 'blob' })
-      const url = URL.createObjectURL(res.data)
-      const a = document.createElement('a')
-      a.href = url; a.download = v.pdf_filename || `proposal_v${v.version_number}.pdf`; a.click()
-      URL.revokeObjectURL(url)
-    } catch {
-      toast.error('Could not download the proposal PDF')
-    }
-  }
 
   const pmMutation = useMutation({
     mutationFn: () => api.patch(`/proposals/${id}/project`, { project_manager: pmAssignee }),
@@ -314,84 +293,11 @@ export default function ProposalDetail() {
     onError: onErr,
   })
 
-    const [attachmentPreviewURL, setAttachmentPreviewURL] = useState('')
-    const previewAttachment = proposal?.saved_attachments?.find((f) => f.toLowerCase().endsWith('.pdf'))
-    useEffect(() => {
-      setAttachmentPreviewURL('')
-      if (!proposal || !previewAttachment) return
-      let disposed = false
-      let objectURL = ''
-      const controller = new AbortController()
-      api.get<Blob>(`/proposals/${proposal.id}/saved-attachments/${encodeURIComponent(previewAttachment)}`, {
-        responseType: 'blob', signal: controller.signal,
-      }).then(({ data }) => {
-        if (disposed) return
-        objectURL = URL.createObjectURL(data)
-        setAttachmentPreviewURL(objectURL)
-      }).catch(() => {
-        if (!disposed) toast.error('Could not load the saved proposal PDF from S3')
-      })
-      return () => {
-        disposed = true
-        controller.abort()
-        if (objectURL) URL.revokeObjectURL(objectURL)
-      }
-    }, [proposal?.id, previewAttachment])
-
-  const pdfInitialData = useMemo(() => {
-    if (!proposal) return undefined;
-    const saved = (() => {
-      if (!proposal.pdf_data_json) return null;
-      if (typeof proposal.pdf_data_json === 'object') return proposal.pdf_data_json;
-      try { return JSON.parse(proposal.pdf_data_json); } catch { return null; }
-    })();
-
-    // Auto-detect attached PDF document from saved_attachments
-    const attachedPdfUrl = attachmentPreviewURL;
-
-    // Cover label for the preview; the backend stamps the real one at send time
-    const version_label = versionLabel(
-      proposal.current_version,
-      proposal.current_version_sent && proposal.sent_at ? new Date(proposal.sent_at) : new Date(),
-    );
-
-    if (saved) {
-      return {
-        ...saved,
-        proposal_number: proposal.proposal_number || saved.proposal_number || '',
-        version_label,
-        signatureUrl: proposal.signature_url || saved.signatureUrl || saved.signature_url || '',
-        stampUrl: proposal.stamp_url || saved.stampUrl || saved.stamp_url || '',
-        signature_url: proposal.signature_url || saved.signatureUrl || saved.signature_url || '',
-        stamp_url: proposal.stamp_url || saved.stampUrl || saved.stamp_url || '',
-        pdfFileUrl: attachedPdfUrl || saved.pdfFileUrl || '',
-      };
-    }
-
-    return {
-      proposal_for: proposal.lead_name || 'Company Name',
-      client_contact_person: proposal.lead_name || 'Mr. Contact Person',
-      client_name: proposal.lead_name || 'Company Name',
-      proposal_number: proposal.proposal_number || '',
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      signatureUrl: proposal.signature_url || '',
-      stampUrl: proposal.stamp_url || '',
-      signature_url: proposal.signature_url || '',
-      stamp_url: proposal.stamp_url || '',
-      pdfFileUrl: attachedPdfUrl || '',
-      version_label,
-    };
-  }, [proposal, attachmentPreviewURL]);
-
   if (isLoading) return <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
   if (proposalError) return <div role="alert" className="py-16 text-center text-sm text-destructive">{proposalErrorMessage(proposalError)}</div>
   if (!proposal) return <div className="py-16 text-center text-sm text-muted-foreground">Proposal not found.</div>
 
   const isManuallyAdded = proposal.proposal_type === 'manually_added'
-  const manualCommercials = isManuallyAdded ? parsePdfData(proposal.pdf_data_json)?.commercial_and_timeline : undefined
-  // Once a version is emailed its SOW PDF is locked (it must match what the client
-  // received); changes after negotiation go into a new revision.
-  const isSentToClient = proposal.current_version_sent
   const showRevise = canStartRevision(proposal)
   const draftVersion = versions.find((v) => v.version_number === proposal.current_version && !v.sent_at)
   const versionByNumber = (n?: string) => versions.find((v) => String(v.version_number) === n)
@@ -460,7 +366,7 @@ export default function ProposalDetail() {
   }
 
   const handleRevise = () => {
-    if (window.confirm(`Start revision v${proposal.current_version + 1}? The PDF unlocks for edits and needs authority approval again before it is sent in the same email thread.`)) {
+    if (window.confirm(`Start revision v${proposal.current_version + 1}? It needs authority approval again before it is sent in the same email thread.`)) {
       reviseMutation.mutate()
     }
   }
@@ -490,33 +396,15 @@ export default function ProposalDetail() {
       <ProposalApprovalBanner
         proposal={proposal}
         onSuccess={() => invalidate()}
-        onOpenLiveEditor={() => setLivePdfOpen(true)}
       />
 
       {/* Header */}
       <div className="flex items-start justify-between mb-4 flex-wrap gap-3">
         <div>
-          {/* Added proposals: the client company from the PDF, same as the Proposals list */}
-          <h1 className="text-2xl font-bold">{isManuallyAdded ? proposalCompany(proposal) : proposal.lead_name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {isManuallyAdded && proposalCompany(proposal) !== proposal.lead_name
-              ? [proposal.lead_name, proposal.lead_email].filter(Boolean).join(' · ')
-              : proposal.lead_email}
-          </p>
+          <h1 className="text-2xl font-bold">{proposal.lead_name}</h1>
+          <p className="text-sm text-muted-foreground">{proposal.lead_email}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Only show SOW PDF viewer for system-created proposals */}
-          {!isManuallyAdded && (
-            <button
-              type="button"
-              onClick={() => setLivePdfOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-orange-500/15 text-orange-400 border border-orange-500/40 hover:bg-orange-500/25 transition-all shadow-sm active:scale-95 cursor-pointer"
-              title={isSentToClient ? 'View the proposal PDF sent to the client' : 'Edit & Customize Proposal SOW, Commercials & PDF'}
-            >
-              <FileText size={14} className="text-orange-500" />
-              <span>{isSentToClient ? 'View SOW PDF' : 'Customize SOW PDF'}</span>
-            </button>
-          )}
           {showRevise && (
             <button
               type="button"
@@ -562,7 +450,6 @@ export default function ProposalDetail() {
         <ProposalRevisionPanel
           proposal={proposal}
           draftVersion={draftVersion}
-          onOpenEditor={() => setLivePdfOpen(true)}
           onChanged={invalidate}
         />
       )}
@@ -730,16 +617,6 @@ export default function ProposalDetail() {
                     <Send size={13} /> {followUpMutation.isPending ? 'Sending…' : 'Send'}
                   </button>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={fuAttachPdf}
-                    onChange={(e) => setFuAttachPdf(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-primary"
-                  />
-                  Attach Proposal PDF
-                  <span className="text-muted-foreground">(latest Scope of Work, generated at send)</span>
-                </label>
                 <p className="text-[11px] text-muted-foreground">
                   Sent as a reply in the original email thread, so the client sees one conversation.
                 </p>
@@ -786,17 +663,6 @@ export default function ProposalDetail() {
                             <Eye size={11} /> View email
                           </button>
                         )}
-                        {a.type === 'approved' && proposal.signature_url && (
-                          <button
-                            onClick={() => setSigViewModal({
-                              signatureUrl: proposal.signature_url,
-                              approver: proposal.approver_name || proposal.approver_username || a.actor_name || 'Authority',
-                            })}
-                            className="flex items-center gap-1 text-[11px] text-emerald-500 hover:underline font-semibold"
-                          >
-                            <Sparkles size={11} /> View Signature
-                          </button>
-                        )}
                         {a.type === 'follow_up_email' && a.email_html && (
                           <button onClick={() => openFollowUpEmail(a)} className="flex items-center gap-1 text-[11px] text-primary hover:underline font-medium">
                             <Eye size={11} /> View email
@@ -821,7 +687,6 @@ export default function ProposalDetail() {
               <ProposalVersionsList
                 versions={versions}
                 isLoading={versionsLoading}
-                onDownloadPdf={downloadVersionPdf}
                 onViewEmail={openVersionEmail}
               />
             )}
@@ -897,10 +762,6 @@ export default function ProposalDetail() {
                   <span className="font-medium text-xs">{proposal.proposal_number || '—'}</span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground text-xs">Company</span>
-                  <span className="font-medium text-xs text-right">{proposalCompany(proposal)}</span>
-                </div>
-                <div className="flex justify-between gap-3">
                   <span className="text-muted-foreground text-xs">Contact</span>
                   <span className="font-medium text-xs text-right">{proposal.lead_name}</span>
                 </div>
@@ -929,29 +790,6 @@ export default function ProposalDetail() {
                   </div>
                 )}
               </div>
-              {manualCommercials && (
-                <div className="pt-3 border-t border-border space-y-2 text-sm">
-                  <p className="text-xs font-semibold text-muted-foreground">Commercial Details</p>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground text-xs">One-time ({manualCommercials.one_time_pricing?.items?.length || 0} items)</span>
-                    <span className="font-medium text-xs">{money(manualCommercials.currency_symbol, manualCommercials.one_time_pricing?.total_payable)}</span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground text-xs">Subscription ({manualCommercials.monthly_pricing?.items?.length || 0} items)</span>
-                    <span className="font-medium text-xs">{money(manualCommercials.currency_symbol, manualCommercials.monthly_pricing?.total_payable)}</span>
-                  </div>
-                  {manualCommercials.project_duration && (
-                    <div className="flex justify-between gap-3">
-                      <span className="text-muted-foreground text-xs">Project duration</span>
-                      <span className="font-medium text-xs">{manualCommercials.project_duration}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground text-xs">Total payable</span>
-                    <span className="font-bold text-xs text-emerald-400">{money(manualCommercials.currency_symbol, commercialTotal(manualCommercials))}</span>
-                  </div>
-                </div>
-              )}
               {proposal.saved_attachments && proposal.saved_attachments.length > 0 && (
                 <div className="pt-3 border-t border-border">
                   <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1">
@@ -961,7 +799,7 @@ export default function ProposalDetail() {
                     return (
                       <button
                         key={filename}
-                        onClick={() => openProposalPdf(`/proposals/${proposal.id}/saved-attachments/${encodeURIComponent(filename)}`, true)}
+                        onClick={() => openSavedAttachment(proposal.id, filename)}
                         className="flex items-center gap-1.5 text-xs text-primary hover:underline font-medium"
                       >
                         <Download size={12} />
@@ -1234,78 +1072,6 @@ export default function ProposalDetail() {
           </div>
         </div>
       )}
-
-      {/* Digital Signature View Modal */}
-      {sigViewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-[#292524] text-[#F5F5F4] border border-[#44403C] rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-[#44403C] pb-3">
-              <h3 className="font-bold text-sm text-[#F5F5F4] flex items-center gap-2">
-                <Sparkles className="text-emerald-500" size={18} />
-                <span>Authority Digital Signature</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSigViewModal(null)}
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <p className="text-xs text-stone-400">
-                Approved &amp; Signed off by: <strong className="text-[#F5F5F4]">{sigViewModal.approver}</strong>
-              </p>
-
-              {sigViewModal.signatureUrl ? (
-                <div className="p-4 bg-white border border-stone-300 rounded-xl flex flex-col items-center justify-center gap-2 shadow-inner">
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-stone-500">Digital Signature</span>
-                  <img src={sigViewModal.signatureUrl} alt="Authority Signature" className="max-h-32 object-contain py-1" />
-                </div>
-              ) : (
-                <div className="p-3 bg-[#1C1917] border border-[#44403C] rounded-xl text-xs text-stone-400 text-center">
-                  No signature image attached
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-[#44403C]">
-              <button
-                type="button"
-                onClick={() => setSigViewModal(null)}
-                className="px-4 py-1.5 text-xs font-semibold bg-[#1C1917] hover:bg-stone-800 border border-[#44403C] text-stone-200 rounded-xl transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Live Proposal PDF Editor Customizer */}
-      <LiveProposalPDFEditor
-        nativeProposalRoutes
-        isOpen={livePdfOpen}
-        onClose={() => setLivePdfOpen(false)}
-        proposalId={proposal.id}
-        initialData={pdfInitialData}
-        readOnly={isSentToClient}
-        numberLocked={!!proposal.sent_at}
-        onSave={async (pdfData: any) => {
-          try {
-            await api.patch(`/proposals/${proposal.id}/pdf-data`, {
-              pdf_data_json: JSON.stringify(pdfData),
-              signature_url: pdfData.signature_url || pdfData.signatureUrl,
-              stamp_url: pdfData.stamp_url || pdfData.stampUrl,
-            });
-            invalidate();
-            toast.success('Document customization & proposal updated');
-          } catch (err: any) {
-            toast.error(err?.response?.data?.detail || 'Failed to save document customizer');
-          }
-        }}
-      />
     </div>
   )
 }

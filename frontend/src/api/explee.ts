@@ -1,5 +1,5 @@
 import api from './client'
-import { escapeFilterValue, listRecords } from './records'
+import { listRecords } from './records'
 
 export interface ExpleeSyncResult {
   hot_leads: number
@@ -45,5 +45,5 @@ export async function syncExplee(): Promise<ExpleeSyncResult> {
 }
 
 export function listLeadMessages(leadId: string): Promise<LeadMessage[]> {
-  return listRecords<LeadMessage>('lead_messages', { filter: `lead = ${escapeFilterValue(leadId)}`, sort: 'sent_at' })
+  return listRecords<LeadMessage>('lead_messages', { filter: (q) => q.eq('lead', leadId), sort: 'sent_at' })
 }

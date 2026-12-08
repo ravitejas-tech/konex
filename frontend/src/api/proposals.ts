@@ -1,6 +1,6 @@
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios'
 import api from './client'
-import { escapeFilterValue, listRecordPage } from './records'
+import { listRecordPage } from './records'
 import type { PocketBaseLead } from './leads'
 import type {
   Proposal, ProposalActivity, ProposalListResponse, ProposalStatusDef,
@@ -21,7 +21,7 @@ export type NativeProposalStatus = Omit<ProposalStatusDef, 'id'> & { id: string 
 export type NativeProposalActivity = Omit<ProposalActivity, 'id'> & { id: string | number }
 
 export const PROPOSAL_INTEGRATION_NOTICE =
-  'PDF generation requires the configured Gotenberg renderer; PDF-backed email dispatch is not migrated yet. S3 attachments and stored version PDFs require S3 configuration; Gmail threads require connected sender credentials.'
+  "Proposals are emailed from the sender's connected Gmail account: the email body plus any attached files. Recording proposals sent outside Konex and sending follow-up emails are not available yet."
 
 export function proposalURL(path: string): string {
   if (!/^\/proposals(?:\/|$|\?)/.test(path)) throw new Error('Expected a proposal API path')
@@ -29,9 +29,8 @@ export function proposalURL(path: string): string {
 }
 
 export async function getProposalLead(id: string | number): Promise<PocketBaseLead> {
-  const value = escapeFilterValue(String(id))
   const result = await listRecordPage<PocketBaseLead>('leads', {
-    page: 1, perPage: 1, filter: `id = ${value}`,
+    page: 1, perPage: 1, filter: (q) => q.eq('id', String(id)),
   })
   if (!result.items[0]) throw new Error('The proposal lead no longer exists')
   return result.items[0]
@@ -51,7 +50,7 @@ export function proposalErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not load proposals'
 }
 
-// Reuse the authenticated PocketBase client; never fall back to Python.
+// Reuse the authenticated API client; never fall back to Python.
 const proposalApi: Pick<typeof api, 'get' | 'post' | 'patch' | 'delete'> = {
   get: <T, R = AxiosResponse<T>, D = unknown>(path: string, config?: AxiosRequestConfig<D>) =>
     api.get<T, R, D>(proposalURL(path), config).catch(proposalError),

@@ -1,5 +1,5 @@
 import type { CampaignWorkflowState } from '../api/campaignAI'
-// Shared TypeScript types for Scoutr
+// Shared TypeScript types for Konex
 
 export type LeadStatus = 'new' | 'contacted' | 'replied' | 'interested' | 'converted' | 'unsubscribed'
 export type EmailBlastStatus = 'draft' | 'sending' | 'completed' | 'failed'
@@ -276,9 +276,6 @@ export interface Proposal {
   subject: string
   body_html: string
   body_text?: string
-  pdf_data_json?: string
-  signature_url?: string
-  stamp_url?: string
   approver_username?: string
   approved_at?: string
   rejection_reason?: string
@@ -301,18 +298,17 @@ export interface Proposal {
   assigned_accounts_user_name?: string
   project_manager_name?: string
   saved_attachments?: string[]
-  /** 'system_created' = sent via Scoutr; 'manually_added' = uploaded manually */
+  /** 'system_created' = sent via Konex; 'manually_added' = uploaded manually */
   proposal_type?: string
-  /** Unique `THB/NNN`, shared by every version */
+  /** Unique `PREFIX/NNN`, shared by every version */
   proposal_number?: string
   /** Version being drafted or last sent (v2+ are revisions in the same email thread) */
   current_version: number
   /** Number of versions emailed to the client */
   version_count: number
-  /** Once true the current version's PDF is locked — start a revision to change it */
+  /** Once true the current version is locked — start a revision to change it */
   current_version_sent: boolean
   revision_note?: string
-  revision_changes: string[]
 }
 
 export interface ProposalVersion {
@@ -320,8 +316,6 @@ export interface ProposalVersion {
   subject: string
   body_html: string
   change_note?: string
-  changes: string[]
-  pdf_filename?: string
   attachment_names: string[]
   approver_username?: string
   approver_name?: string
@@ -482,5 +476,3 @@ export interface ContactRequest {
   createdAt: string
   updatedAt: string
 }
-
-export * from './thob_proposal'

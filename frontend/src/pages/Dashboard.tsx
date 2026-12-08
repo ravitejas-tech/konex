@@ -34,7 +34,7 @@ export default function Dashboard() {
 
       {(statsError || blastsError) && (
         <div role="alert" className="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          Unable to load {statsError && blastsError ? 'dashboard data' : statsError ? 'lead statistics' : 'email blasts'} from PocketBase. Check your access and connection, then retry.
+          Unable to load {statsError && blastsError ? 'dashboard data' : statsError ? 'lead statistics' : 'email blasts'}. Check your access and connection, then retry.
         </div>
       )}
 

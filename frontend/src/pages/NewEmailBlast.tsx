@@ -20,7 +20,7 @@ function downloadCsvTemplate() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'scoutr-recipients-template.csv'
+  a.download = 'konex-recipients-template.csv'
   a.click()
   URL.revokeObjectURL(url)
 }

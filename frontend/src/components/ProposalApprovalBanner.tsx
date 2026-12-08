@@ -1,19 +1,17 @@
 import { useState } from 'react';
 import { 
-  CheckCircle2, XCircle, AlertCircle, Edit3, ShieldCheck, 
-  Sparkles, Paperclip, Check, Loader2, ExternalLink, MessageSquare, Send, RotateCcw 
+  CheckCircle2, XCircle, AlertCircle, ShieldCheck, 
+  Paperclip, Loader2, ExternalLink, MessageSquare, Send, RotateCcw 
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/proposals';
 import { useAuthStore } from '../store/auth';
-import DigitalSignatureModal from './DigitalSignatureModal';
-import { openProposalPdf } from '../lib/proposalDetails';
+import { openSavedAttachment } from '../lib/proposalDetails';
 import type { NativeProposal } from '../api/proposals';
 
 interface ProposalApprovalBannerProps {
   proposal: NativeProposal;
   onSuccess?: () => void;
-  onOpenLiveEditor?: () => void;
 }
 
 const REVISION_PRESETS = [
@@ -26,15 +24,11 @@ const REVISION_PRESETS = [
 export default function ProposalApprovalBanner({
   proposal,
   onSuccess,
-  onOpenLiveEditor,
 }: ProposalApprovalBannerProps) {
   const { user } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [sigModalOpen, setSigModalOpen] = useState(false);
-
-  const [signatureUrl, setSignatureUrl] = useState<string | null>(proposal.signature_url || null);
   const [sowFiles, setSowFiles] = useState<File[]>([]);
 
   // Approval applies to the current version: v1, or a revision (v2+) after negotiation
@@ -43,7 +37,6 @@ export default function ProposalApprovalBanner({
   const isApprovedReadyForDispatch = proposal.status === 'approved' && awaitingSend;
   const isRejected = proposal.status === 'rejected' && awaitingSend;
   const isRevision = proposal.current_version > 1;
-  const revisionChanges: string[] = proposal.revision_changes ?? [];
 
   const isCreator = user?.username === proposal.created_by;
   const isApprover = Boolean(user?.modules?.includes('proposal_approval'));
@@ -55,19 +48,11 @@ export default function ProposalApprovalBanner({
 
   if (!isPendingApproval && !isApprovedReadyForDispatch && !isRejected) return null;
 
-  const hasSignature = Boolean(signatureUrl);
-
   const handleApprove = async () => {
-    if (!signatureUrl) {
-      toast.error('Digital Signature is required before approving! Please attach your signature first.');
-      setSigModalOpen(true);
-      return;
-    }
     setLoading(true);
     try {
       await api.post(`/proposals/${proposal.id}/approve`, {
-        comment: 'Approved & Signed off by Authority',
-        signature_url: signatureUrl,
+        comment: 'Approved',
         auto_send: false,
       });
       toast.success('Proposal approved! Sales Executive notified to dispatch.');
@@ -222,7 +207,7 @@ export default function ProposalApprovalBanner({
                   isCreator ? (
                     <>
                       Authority Note: <strong className="text-red-300 dark:text-red-200 font-bold">{proposal.rejection_reason || 'Revisions requested prior to sign-off.'}</strong>
-                      <br />Make the requested changes in the PDF customizer and resubmit for approval.
+                      <br />Make the requested changes, then resubmit for approval.
                     </>
                   ) : (
                     <>
@@ -234,19 +219,19 @@ export default function ProposalApprovalBanner({
                   canDispatch && (isCreator || !isApprover) ? (
                     <>
                       Approved by <strong className="text-white font-bold">{proposal.approver_name || proposal.approver_username || 'Authority'}</strong>. 
-                      Finalized document & signature attached. As Sales Executive, click below to dispatch email to client.
+                      As Sales Executive, click below to email it to the client.
                     </>
                   ) : (
                     <>
                       Approved by <strong className="text-white font-bold">{proposal.approver_name || proposal.approver_username || 'Authority'}</strong>. 
-                      Signature attached. Awaiting <strong className="text-white font-bold">{proposal.created_by_name || proposal.created_by}</strong> to dispatch email to client.
+                      Awaiting <strong className="text-white font-bold">{proposal.created_by_name || proposal.created_by}</strong> to email it to the client.
                     </>
                   )
                 ) : (
                   canApprove ? (
                     <>
                       Submitted by <strong className="text-white font-bold">{proposal.created_by_name || proposal.created_by}</strong>. 
-                      Review document structure, custom pricing & signature prior to approval.
+                      Review the email and attachments before approving.
                     </>
                   ) : (
                     <>
@@ -257,24 +242,16 @@ export default function ProposalApprovalBanner({
               </p>
 
               {/* What changed in this revision — so approvers see the negotiation outcome */}
-              {isRevision && (proposal.revision_note || revisionChanges.length > 0) && (
+              {isRevision && proposal.revision_note && (
                 <div className="pt-1.5 text-xs text-amber-100/90">
-                  {proposal.revision_note && (
-                    <p><span className="font-semibold">Why:</span> {proposal.revision_note}</p>
-                  )}
-                  {revisionChanges.length > 0 && (
-                    <ul className="list-disc ml-4 mt-0.5 space-y-0.5 sm:space-y-0 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-0.5">
-                      {revisionChanges.map((c) => <li key={c}>{c}</li>)}
-                    </ul>
-                  )}
+                  <p><span className="font-semibold">Why:</span> {proposal.revision_note}</p>
                 </div>
               )}
 
-              {/* Saved Attachments Chip List — the proposal PDF itself is generated at send time */}
               {isRevision ? (
                 <div className="pt-1.5 flex flex-wrap items-center gap-2 text-xs">
                   <span className="inline-flex items-start gap-1 max-w-full px-2.5 py-1 bg-amber-500/10 border border-amber-400/30 rounded-lg text-amber-200 text-[11px]">
-                    <Paperclip size={11} className="shrink-0 mt-0.5" /> Revised proposal PDF (v{proposal.current_version}) — sent as a reply in the original email thread
+                    <Send size={11} className="shrink-0 mt-0.5" /> Revision v{proposal.current_version} — sent as a reply in the original email thread
                   </span>
                 </div>
               ) : (
@@ -283,13 +260,10 @@ export default function ProposalApprovalBanner({
                   <Paperclip size={12} className={isApprovedReadyForDispatch ? 'text-emerald-400' : 'text-amber-400'} />
                   {proposal.attachments_available === false ? 'Saved attachments unavailable (configure S3)' : `Saved attachments (${proposal.saved_attachments?.length ?? 0}):`}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/10 border border-amber-400/30 rounded-lg text-amber-200 text-[11px]">
-                  Proposal PDF (generation not migrated)
-                </span>
                 {proposal.saved_attachments?.map((filename: string, i: number) => (
                   <button
                     key={i}
-                    onClick={() => openProposalPdf(`/proposals/${proposal.id}/saved-attachments/${encodeURIComponent(filename)}`, true)}
+                    onClick={() => openSavedAttachment(proposal.id, filename)}
                     className="inline-flex items-center gap-1 max-w-full px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 rounded-lg text-amber-200 text-[11px] font-mono transition-all group hover:scale-[1.02]"
                   >
                     <span className="truncate">{filename}</span>
@@ -303,17 +277,6 @@ export default function ProposalApprovalBanner({
 
           {/* Interactive Action Button Group */}
           <div className="flex flex-wrap items-stretch sm:items-center sm:justify-end gap-2 sm:gap-2.5 pt-4 border-t border-white/10 empty:hidden [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:whitespace-nowrap">
-            {onOpenLiveEditor && ((isPendingApproval && canApprove) || (isRejected && canResubmit) || isApprovedReadyForDispatch) && (
-              <button
-                type="button"
-                onClick={onOpenLiveEditor}
-                className="px-3.5 py-2 text-xs font-semibold border border-amber-500/30 bg-card/80 hover:bg-card text-foreground rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] flex items-center gap-1.5 shadow-sm"
-              >
-                <Edit3 size={14} className={isRejected ? 'text-red-400' : isApprovedReadyForDispatch ? 'text-emerald-400' : 'text-amber-400'} />
-                <span>{isApprovedReadyForDispatch ? 'View PDF' : 'View / Edit PDF'}</span>
-              </button>
-            )}
-
             {isRejected && canResubmit && (
               <button
                 type="button"
@@ -339,28 +302,6 @@ export default function ProposalApprovalBanner({
               <>
                 <button
                   type="button"
-                  onClick={() => setSigModalOpen(true)}
-                  className={`px-3.5 py-2 text-xs font-semibold border rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] flex items-center gap-1.5 shadow-sm ${
-                    hasSignature
-                      ? 'border-emerald-500/50 bg-emerald-500/25 text-emerald-300 dark:text-emerald-200 hover:bg-emerald-500/35 font-bold'
-                      : 'border-amber-400/80 bg-amber-500/30 text-amber-200 dark:text-amber-100 hover:bg-amber-500/40 font-extrabold shadow-md shadow-amber-500/20 animate-pulse'
-                  }`}
-                >
-                  {hasSignature ? (
-                    <>
-                      <Check size={14} className="text-emerald-400 font-bold" />
-                      <span>Signature Attached</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={14} className="text-amber-400" />
-                      <span>Attach Signature First</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setRejectModalOpen(true)}
                   disabled={loading}
                   className="px-3.5 py-2 text-xs font-semibold text-red-300 dark:text-red-200 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] flex items-center gap-1.5 disabled:opacity-50"
@@ -373,12 +314,7 @@ export default function ProposalApprovalBanner({
                   type="button"
                   onClick={handleApprove}
                   disabled={loading}
-                  title={!hasSignature ? 'Please attach digital signature first' : 'Approve Proposal'}
-                  className={`px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-2 ${
-                    hasSignature
-                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-md shadow-emerald-500/20 hover:shadow-lg hover:shadow-emerald-500/30 hover:scale-[1.02] active:scale-[0.98]'
-                      : 'bg-stone-800 text-stone-200 border border-stone-600/80 hover:bg-stone-700 hover:text-white shadow-sm cursor-pointer'
-                  }`}
+                  className="px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-md shadow-emerald-500/20 hover:shadow-lg hover:shadow-emerald-500/30 hover:scale-[1.02] active:scale-[0.98]"
                 >
                   {loading ? (
                     <>
@@ -387,7 +323,7 @@ export default function ProposalApprovalBanner({
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 size={14} className={hasSignature ? 'text-white' : 'text-stone-400'} />
+                      <CheckCircle2 size={14} className="text-white" />
                       <span>Approve Proposal</span>
                     </>
                   )}
@@ -490,13 +426,6 @@ export default function ProposalApprovalBanner({
           </div>
         </div>
       )}
-
-      {/* Signature Selector Modal */}
-      <DigitalSignatureModal
-        isOpen={sigModalOpen}
-        onClose={() => setSigModalOpen(false)}
-        onSelectSignature={(sig) => setSignatureUrl(sig)}
-      />
     </>
   );
 }

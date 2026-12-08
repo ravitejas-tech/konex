@@ -81,7 +81,7 @@ export default function NotificationBell() {
           <div className="max-h-96 overflow-y-auto">
             {isError ? (
               <div role="alert" className="py-10 text-center text-sm text-destructive">
-                Unable to load notifications from PocketBase.
+                Unable to load notifications.
               </div>
             ) : items.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground">No notifications</div>

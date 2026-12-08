@@ -15,7 +15,7 @@ import { statusChip, statusLabel, isOpenStatus } from '../lib/proposalStatus'
 import { hasVersions } from '../lib/proposalVersions'
 import { formatDate } from '../utils/date'
 import HoverTooltip from '../components/HoverTooltip'
-import { sentOrCreated, proposalDueDate, proposalPdfPath, openProposalPdf, proposalCompany } from '../lib/proposalDetails'
+import { sentOrCreated, proposalDueDate, proposalFile, openSavedAttachment, proposalCompany } from '../lib/proposalDetails'
 
 const INVOICE_LABELS: Record<InvoiceStatus, string> = {
   pending: 'Invoice pending',
@@ -47,7 +47,7 @@ const handledBy = (p: Proposal) =>
 const OUTSIDE_PROPOSAL_STEPS = [
   { label: 'Open the deal in the Pipeline', tip: 'Find the deal on the board, or add it with the + in a column header' },
   { label: 'Move it to Proposal Sent', tip: 'Drag its card into Proposal Sent, or click the stage on the deal page' },
-  { label: 'Upload the SOW PDF', tip: 'Choose "Already sent to the client" — commercials are read from the PDF' },
+  { label: 'Upload the SOW PDF', tip: 'Add its number and sent date too. Nothing is emailed' },
 ]
 // Per-browser convenience only — the note shows again wherever storage is empty or blocked
 const OUTSIDE_NOTE_KEY = 'proposals.outsideNoteHidden'
@@ -90,7 +90,7 @@ export default function Proposals() {
   }, [search])
   useEffect(() => { setPage(1) }, [statusFilter, assignedToMe, view, activeTab])
 
-  // Proposal Details lists every proposal (sent through Scoutr and added manually), table only
+  // Proposal Details lists every proposal (sent through Konex and added manually), table only
   const proposalType = activeTab === 'sent' ? 'system_created' : undefined
   const showBoard = view === 'board' && activeTab === 'sent'
 
@@ -233,7 +233,7 @@ export default function Proposals() {
         </div>
       </div>
 
-      {/* Proposals sent outside Scoutr are recorded on their deal, so they stay linked to the pipeline */}
+      {/* Proposals sent outside Konex are recorded on their deal, so they stay linked to the pipeline */}
       {showOutsideNote && (
         <div
           className={`mb-5 flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3 transition-all duration-200 animate-fade-in hover:border-[color-mix(in_srgb,var(--primary)_35%,transparent)] ${
@@ -474,7 +474,7 @@ export default function Proposals() {
                 <tbody>
                   {proposals.map((p, i) => {
                     const { date, isSent } = sentOrCreated(p)
-                    const pdfPath = proposalPdfPath(p)
+                    const file = proposalFile(p)
                     return (
                       <tr
                         key={p.id}
@@ -500,11 +500,11 @@ export default function Proposals() {
                           <div className="text-xs text-muted-foreground">{p.created_by_name || p.created_by}</div>
                         </td>
                         <td className="px-3 sm:px-6 py-3">
-                          {pdfPath ? (
+                          {file ? (
                             <button
-                              onClick={(e) => { e.stopPropagation(); openProposalPdf(pdfPath, true) }}
+                              onClick={(e) => { e.stopPropagation(); openSavedAttachment(p.id, file) }}
                               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap"
-                              title="Open proposal PDF"
+                              title={file}
                             >
                               <FileText size={14} /> View
                             </button>

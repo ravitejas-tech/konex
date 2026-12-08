@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Search, ChevronLeft, ChevronRight, X, Mailbox, UserPlus, AlertTriangle, TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { createLead } from '../api/leads'
-import { escapeFilterValue, listRecordPage, listRecords, updateRecord } from '../api/records'
+import { escapeLike, listRecordPage, listRecords, orFilterValue, updateRecord } from '../api/records'
 import StatTile from '../components/StatTile'
 import type { ContactRequest, ContactRequestStatus } from '../types'
 
@@ -64,7 +64,7 @@ interface StatRecord {
 function InquiryStats({ filter, onFilter }: { filter: StatusFilter; onFilter: (f: StatusFilter) => void }) {
   const { data } = useQuery({
     queryKey: ['contact-requests', 'stats'],
-    queryFn: () => listRecords<StatRecord>('contact_requests', { fields: 'status,created,updated' }),
+    queryFn: () => listRecords<StatRecord>('contact_requests', { select: 'status,created,updated' }),
   })
   if (!data) return null
 
@@ -139,19 +139,20 @@ export default function ContactRequests() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['contact-requests', page, search, statusFilter],
     queryFn: async () => {
-      const conditions = []
-      if (search) {
-        const value = escapeFilterValue(search)
-        conditions.push(`(full_name ~ ${value} || work_email ~ ${value} || store_brand_name ~ ${value})`)
-      }
-      if (statusFilter === 'OPEN') conditions.push(`status != 'CLOSED'`)
-      else if (statusFilter) conditions.push(`status = ${escapeFilterValue(statusFilter)}`)
       const result = await listRecordPage<PocketBaseContactRequest>('contact_requests', {
         page,
         perPage: PAGE_SIZE,
         // Open items: longest-waiting first so nothing gets buried; otherwise newest first.
         sort: statusFilter === 'OPEN' ? 'created' : '-created',
-        filter: conditions.length ? conditions.join(' && ') : undefined,
+        filter: (q) => {
+          if (search) {
+            const value = orFilterValue(`%${escapeLike(search)}%`)
+            q = q.or(`full_name.ilike.${value},work_email.ilike.${value},store_brand_name.ilike.${value}`)
+          }
+          if (statusFilter === 'OPEN') q = q.neq('status', 'CLOSED')
+          else if (statusFilter) q = q.eq('status', statusFilter)
+          return q
+        },
       })
       return { ...result, items: result.items.map(mapContactRequest) }
     },
@@ -247,7 +248,7 @@ export default function ContactRequests() {
             <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
           ) : isError ? (
             <div role="alert" className="py-16 text-center text-sm text-destructive">
-              Unable to load contact requests from PocketBase.
+              Unable to load contact requests.
             </div>
           ) : !requests.length ? (
             <div className="py-16 text-center text-sm text-muted-foreground">

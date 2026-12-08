@@ -13,7 +13,6 @@ import DealStageStepper from '../components/DealStageStepper';
 import SourcePill from '../components/SourcePill';
 import DealProposalCard from '../components/DealProposalCard';
 import DealProposalEditor from '../components/DealProposalEditor';
-import { CommercialAmountField } from '../components/DealProposalSection';
 import { useDealProposalEditor } from '../lib/useDealProposalEditor';
 import { PROPOSAL_REQUEST_STAGE, PROPOSAL_SENT_STAGE } from '../lib/dealProposal';
 import { initials, dealAddress } from '../lib/dealCard';
@@ -42,7 +41,7 @@ const PipelineDetail: React.FC = () => {
   
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editForm, setEditForm] = useState<Partial<PipelineItem>>({});
-  // Proposal & commercial details of this deal (same editor as the board's Edit Deal panel)
+  // Proposal details of this deal (same editor as the board's Edit Deal panel)
   const proposalEditor = useDealProposalEditor(isEditModalOpen ? deal : null);
   const [isSaving, setIsSaving] = useState(false);
   const [lossPromptOpen, setLossPromptOpen] = useState(false);
@@ -218,8 +217,7 @@ const PipelineDetail: React.FC = () => {
       tags: deal.tags
     } as Partial<PipelineItem>);
     setIsEditModalOpen(true);
-    // Added before the PDF filled the deal's company: take it from the proposal (saved on Save)
-    proposalEditor.load(deal, (company) => setEditForm(prev => (prev.company?.trim() ? prev : { ...prev, company })));
+    proposalEditor.load(deal);
   };
 
   const closeEdit = () => {
@@ -258,7 +256,7 @@ const PipelineDetail: React.FC = () => {
     try {
       const payload = {
         ...editForm,
-        amount: proposalEditor.amount ?? (editForm.amount ? parseFloat(editForm.amount as any) : null),
+        amount: editForm.amount ? parseFloat(editForm.amount as any) : null,
         expected_close_date: editForm.expected_close_date ? new Date(editForm.expected_close_date).toISOString() : null,
         deployment_target: editForm.deployment_target ? new Date(editForm.deployment_target).toISOString() : null,
         project_start_date: editForm.project_start_date ? new Date(editForm.project_start_date).toISOString() : null,
@@ -839,23 +837,19 @@ const PipelineDetail: React.FC = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Deal Amount</label>
-              {proposalEditor.amount != null ? (
-                <CommercialAmountField total={proposalEditor.amount} />
-              ) : (
-                <div className="flex">
-                  <div className="bg-muted border border-border rounded-l-md px-3 py-2 text-sm text-muted-foreground flex items-center justify-center w-20">
-                    INR (₹)
-                  </div>
-                  <input 
-                    type="number" 
-                    name="amount"
-                    value={(editForm as any).amount || ''}
-                    onChange={handleChange}
-                    placeholder="0.00"
-                    className="flex-1 rounded-r-md border border-l-0 border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+              <div className="flex">
+                <div className="bg-muted border border-border rounded-l-md px-3 py-2 text-sm text-muted-foreground flex items-center justify-center w-20">
+                  INR (₹)
                 </div>
-              )}
+                <input 
+                  type="number" 
+                  name="amount"
+                  value={(editForm as any).amount || ''}
+                  onChange={handleChange}
+                  placeholder="0.00"
+                  className="flex-1 rounded-r-md border border-l-0 border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Expected Close</label>

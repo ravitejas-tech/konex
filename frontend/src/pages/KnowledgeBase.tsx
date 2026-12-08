@@ -41,7 +41,7 @@ export default function KnowledgeBase() {
         <div>
           <h1 className="text-2xl font-bold">Knowledge base</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            What the AI knows about THOB. Active entries from every bucket are read each time a campaign is planned or an email is drafted.
+            What the AI knows about your company. Active entries from every bucket are read each time a campaign is planned or an email is drafted.
           </p>
         </div>
         <button onClick={() => setEditing('new')} className="button-primary flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium">

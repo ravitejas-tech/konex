@@ -19,7 +19,7 @@ export type KnowledgeCategory = (typeof KNOWLEDGE_CATEGORIES)[number]['value']
 /** Every AI flow reads all buckets; a bucket says which flow an entry was written for. */
 export const KNOWLEDGE_BUCKETS = [
   { value: 'campaigns', label: 'Campaigns', description: 'Brand facts and lessons for campaign planning and social posts.', skillUse: 'campaign planning' },
-  { value: 'email_templates', label: 'Email templates', description: 'How THOB writes sales emails, and lessons from how templates performed.', skillUse: 'email drafting' },
+  { value: 'email_templates', label: 'Email templates', description: 'How your company writes sales emails, and lessons from how templates performed.', skillUse: 'email drafting' },
 ] as const
 
 export type KnowledgeBucket = (typeof KNOWLEDGE_BUCKETS)[number]['value']

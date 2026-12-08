@@ -21,7 +21,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Scoutr UI Render Error:', error, errorInfo);
+    console.error('Konex UI Render Error:', error, errorInfo);
   }
 
   public render() {

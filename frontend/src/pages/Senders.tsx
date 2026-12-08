@@ -181,7 +181,7 @@ export default function Senders() {
         <div className="text-sm text-muted-foreground py-8 text-center">Loading…</div>
       ) : isError ? (
         <div role="alert" className="surface py-12 text-center text-sm text-destructive">
-          Unable to load sender accounts from PocketBase.
+          Unable to load sender accounts.
         </div>
       ) : senders.length === 0 ? (
         <div className="surface p-10 text-center">

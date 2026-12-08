@@ -148,7 +148,7 @@ function BrandReferencesSection() {
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold"><ImagePlus size={16} /> Brand reference images</h2>
           <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
-            Real THOB renders, kiosk and studio photos. The first {REFERENCES_SENT} images marked as references are sent with every visual request, so Higgsfield matches their look.
+            Real photos and renders of your products, spaces and studio. The first {REFERENCES_SENT} images marked as references are sent with every visual request, so Higgsfield matches their look.
             Use images you have the rights to; avoid client logos.
           </p>
         </div>

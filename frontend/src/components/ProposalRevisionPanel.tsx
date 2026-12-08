@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { FilePenLine, Send, Trash2, Edit3, ListChecks, Loader2 } from 'lucide-react'
+import { FilePenLine, Send, Trash2, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../api/proposals'
 import { useAuthStore } from '../store/auth'
@@ -15,13 +15,12 @@ interface ProposalRevisionPanelProps {
   proposal: Proposal
   /** The unsent version row for proposal.current_version (holds the default reply email) */
   draftVersion?: ProposalVersion
-  onOpenEditor: () => void
   onChanged: () => void
 }
 
-/** Shown while a revision (v2+) is being drafted: edit the PDF, describe the
- *  change, then submit for authority approval (or send directly as authority). */
-export default function ProposalRevisionPanel({ proposal, draftVersion, onOpenEditor, onChanged }: ProposalRevisionPanelProps) {
+/** Shown while a revision (v2+) is being drafted: describe the change, write the
+ *  email, then submit for authority approval (or send directly as authority). */
+export default function ProposalRevisionPanel({ proposal, draftVersion, onChanged }: ProposalRevisionPanelProps) {
   const { user } = useAuthStore()
   const isAuthority = Boolean(user?.modules?.includes('proposal_approval'))
   const n = proposal.current_version
@@ -81,7 +80,7 @@ export default function ProposalRevisionPanel({ proposal, draftVersion, onOpenEd
   }
 
   const handleDiscard = () => {
-    if (window.confirm(`Discard revision v${n}? PDF edits made since v${n - 1} will be lost.`)) discardMutation.mutate()
+    if (window.confirm(`Discard revision v${n}?`)) discardMutation.mutate()
   }
 
   const busy = submitMutation.isPending || discardMutation.isPending
@@ -94,40 +93,18 @@ export default function ProposalRevisionPanel({ proposal, draftVersion, onOpenEd
             <FilePenLine size={15} className="text-primary" /> Revision v{n} — draft
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Update the SOW PDF, then {isAuthority ? 'send it' : 'submit it for authority approval'}. It goes out as a
-            reply in the original email thread with the revised PDF attached.
+            Describe the change and write the email, then {isAuthority ? 'send it' : 'submit it for authority approval'}.
+            It goes out as a reply in the original email thread.
           </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onOpenEditor}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary/40 text-primary hover:bg-primary/10 transition-colors"
-          >
-            <Edit3 size={12} /> Edit PDF
-          </button>
-          <button
-            type="button"
-            onClick={handleDiscard}
-            disabled={busy}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-border text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-          >
-            <Trash2 size={12} /> Discard
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-4 p-3 rounded-lg bg-muted/40 border border-border">
-        <p className="text-xs font-semibold flex items-center gap-1.5 mb-1.5">
-          <ListChecks size={12} className="text-primary" /> Changes since v{n - 1}
-        </p>
-        {proposal.revision_changes.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No changes yet — open the PDF editor to update scope or pricing.</p>
-        ) : (
-          <ul className="text-xs text-foreground space-y-0.5 list-disc ml-4">
-            {proposal.revision_changes.map((c) => <li key={c}>{c}</li>)}
-          </ul>
-        )}
+        <button
+          type="button"
+          onClick={handleDiscard}
+          disabled={busy}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-border text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+        >
+          <Trash2 size={12} /> Discard
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -28,7 +28,7 @@ export interface PipelineStage {
 export interface DealProposalSummary {
   id: string;
   proposal_number?: string | null;
-  /** 'system_created' = sent via Scoutr; 'manually_added' = sent outside Scoutr */
+  /** 'system_created' = sent via Konex; 'manually_added' = sent outside Konex */
   proposal_type: string;
   status: string;
   sent_at?: string;
@@ -37,9 +37,6 @@ export interface DealProposalSummary {
   current_version: number;
   status_label: string;
   saved_attachments: string[];
-  /** Total payable per pricing table of the version the client received; null when absent */
-  one_time_total?: number | null;
-  subscription_total?: number | null;
 }
 
 export interface PipelineItem {

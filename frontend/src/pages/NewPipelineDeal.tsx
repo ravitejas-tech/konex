@@ -6,9 +6,9 @@ import toast from 'react-hot-toast';
 import pipelineApi from '../api/pipeline';
 import { PipelineStage } from '../types/pipeline';
 import DynamicSelect from '../components/DynamicSelect';
-import DealProposalSection, { CommercialAmountField } from '../components/DealProposalSection';
+import DealProposalSection from '../components/DealProposalSection';
 import LeadMatchHint from '../components/LeadMatchHint';
-import { PROPOSAL_SENT_STAGE, emptyDealProposalDraft, addExistingProposal, hasProposalInput, dealAmountFromCommercials, dealFieldsFromPdf, type DealProposalDraft } from '../lib/dealProposal';
+import { PROPOSAL_SENT_STAGE, emptyDealProposalDraft, addExistingProposal, hasProposalInput, type DealProposalDraft } from '../lib/dealProposal';
 import { useNextProposalNumber, NEXT_PROPOSAL_NUMBER_KEY } from '../lib/proposalNumber';
 
 const NewPipelineDeal: React.FC = () => {
@@ -20,7 +20,7 @@ const NewPipelineDeal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const qc = useQueryClient();
 
-  // Proposal Sent: record a proposal already sent to the client, or create a new one in Scoutr
+  // Proposal Sent: record a proposal already sent to the client, or create a new one in Konex
   const [proposalDraft, setProposalDraft] = useState<DealProposalDraft>(() => emptyDealProposalDraft());
   const { data: nextNumber } = useNextProposalNumber(true);
   useEffect(() => {
@@ -58,10 +58,6 @@ const NewPipelineDeal: React.FC = () => {
     postal_code: '',
     country: ''
   });
-
-  // An already-sent proposal with commercials sets the deal's amount to its total payable
-  const commercialAmount = formData.stage === PROPOSAL_SENT_STAGE
-    ? dealAmountFromCommercials(proposalDraft) : null;
 
   useEffect(() => {
     pipelineApi.get('/pipeline/stages')
@@ -106,7 +102,7 @@ const NewPipelineDeal: React.FC = () => {
     try {
       const payload = {
         ...formData,
-        amount: commercialAmount ?? (formData.amount ? parseFloat(formData.amount) : null),
+        amount: formData.amount ? parseFloat(formData.amount) : null,
         win_probability: formData.win_probability ? parseInt(formData.win_probability) : null,
         expected_close_date: formData.expected_close_date ? new Date(formData.expected_close_date).toISOString() : null,
         deployment_target: formData.deployment_target ? new Date(formData.deployment_target).toISOString() : null,
@@ -234,15 +230,14 @@ const NewPipelineDeal: React.FC = () => {
           </div>
         </div>
         
-        {/* Before Financials: the SOW read here fills the deal amount below. Tinted card so it stands
-            out — `primary` is a CSS variable, so its tints use color-mix (`primary/NN` generates nothing). */}
+        {/* Tinted card so it stands out — `primary` is a CSS variable, so its tints use color-mix (`primary/NN` generates nothing). */}
         {formData.stage === PROPOSAL_SENT_STAGE && (
           <div className="space-y-4 rounded-xl border border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[color-mix(in_srgb,var(--primary)_5%,transparent)] p-4 shadow-sm">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground uppercase tracking-wider">
               <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                 <FileText size={14} />
               </span>
-              Proposal & Commercial Details
+              Proposal Details
             </h3>
             <LeadMatchHint
               email={formData.contact_email}
@@ -255,7 +250,7 @@ const NewPipelineDeal: React.FC = () => {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-background/60 px-3 py-2 text-[11px] text-muted-foreground">
               <span className="flex-1 min-w-[220px]">
                 <span className="font-semibold text-foreground">Recording a proposal already sent to the client</span>
-                {' '}— its number, sent date, commercials and SOW PDF. Nothing is emailed.
+                {' '}— its number, sent date and SOW PDF. Nothing is emailed.
               </span>
               <Link
                 to="/proposals"
@@ -270,10 +265,8 @@ const NewPipelineDeal: React.FC = () => {
             </div>
             <DealProposalSection
               bare
-              deal={formData}
               draft={proposalDraft}
               onChange={setProposalDraft}
-              onPdfRead={(extracted) => setFormData(prev => ({ ...prev, ...dealFieldsFromPdf(prev, extracted) }))}
             />
           </div>
         )}
@@ -285,23 +278,19 @@ const NewPipelineDeal: React.FC = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Deal Amount</label>
-              {commercialAmount != null ? (
-                <CommercialAmountField total={commercialAmount} />
-              ) : (
-                <div className="flex">
-                  <div className="bg-muted border border-border rounded-l-md px-3 py-2 text-sm text-muted-foreground flex items-center justify-center w-20">
-                    INR (₹)
-                  </div>
-                  <input 
-                    type="number" 
-                    name="amount"
-                    value={formData.amount}
-                    onChange={handleChange}
-                    placeholder="0.00"
-                    className="flex-1 rounded-r-md border border-l-0 border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+              <div className="flex">
+                <div className="bg-muted border border-border rounded-l-md px-3 py-2 text-sm text-muted-foreground flex items-center justify-center w-20">
+                  INR (₹)
                 </div>
-              )}
+                <input 
+                  type="number" 
+                  name="amount"
+                  value={formData.amount}
+                  onChange={handleChange}
+                  placeholder="0.00"
+                  className="flex-1 rounded-r-md border border-l-0 border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Expected Close</label>

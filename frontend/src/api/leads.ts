@@ -1,11 +1,11 @@
 import Papa from 'papaparse'
-import { createRecord, deleteRecord, escapeFilterValue, listRecordPage, updateRecord } from './records'
-import type { PocketBasePage } from './records'
+import { countRecords, createRecord, deleteRecord, escapeLike, listRecordPage, listRecords, orFilterValue, updateRecord } from './records'
+import type { QueryFilter, RecordPage } from './records'
 import type { Lead, LeadFilterOptions, LeadStatus } from '../types'
 
 export type PocketBaseLead = Omit<Lead, 'id'> & { id: string; tag?: string }
 
-export interface PocketBaseLeadList extends Omit<PocketBasePage<PocketBaseLead>, 'totalItems' | 'totalPages'> {
+export interface PocketBaseLeadList extends Omit<RecordPage<PocketBaseLead>, 'totalItems' | 'totalPages'> {
   total: number
   pages: number
 }
@@ -14,8 +14,9 @@ export interface PocketBaseLeadList extends Omit<PocketBasePage<PocketBaseLead>,
 export const OPEN_LEADS = 'OPEN'
 // Pseudo tag matching every tag that auto-qualifies a lead for an outreach deal.
 export const HIGH_INTENT_TAGS = 'HIGH_INTENT'
-const CLOSED_LEAD_FILTER = `status != 'converted' && status != 'unsubscribed'`
-const HIGH_INTENT_FILTER = `(tag = 'Hot' || tag = 'Warm' || tag = 'High Priority')`
+const HIGH_INTENT_TAG_VALUES = ['Hot', 'Warm', 'High Priority']
+const openLeads: QueryFilter = (q) => q.neq('status', 'converted').neq('status', 'unsubscribed')
+const highIntent: QueryFilter = (q) => q.in('tag', HIGH_INTENT_TAG_VALUES)
 
 export interface LeadQuery {
   page: number
@@ -55,25 +56,27 @@ export interface LeadCsvImportResult {
 }
 
 export async function listLeads(query: LeadQuery): Promise<PocketBaseLeadList> {
-  const filters: string[] = []
-  if (query.search) {
-    const search = escapeFilterValue(query.search)
-    filters.push(`(name ~ ${search} || email ~ ${search})`)
+  const filter: QueryFilter = (q) => {
+    if (query.search) {
+      const pattern = orFilterValue(`%${escapeLike(query.search)}%`)
+      q = q.or(`name.ilike.${pattern},email.ilike.${pattern}`)
+    }
+    if (query.status === OPEN_LEADS) q = openLeads(q)
+    else if (query.status) q = q.eq('status', query.status)
+    if (query.tag === HIGH_INTENT_TAGS) q = highIntent(q)
+    else if (query.tag) q = q.eq('tag', query.tag)
+    if (query.industry) q = q.eq('industry', query.industry)
+    if (query.country) q = q.eq('country', query.country)
+    if (query.category) q = q.eq('category', query.category)
+    return q
   }
-  if (query.status === OPEN_LEADS) filters.push(CLOSED_LEAD_FILTER)
-  else if (query.status) filters.push(`status = ${escapeFilterValue(query.status)}`)
-  if (query.tag === HIGH_INTENT_TAGS) filters.push(HIGH_INTENT_FILTER)
-  else if (query.tag) filters.push(`tag = ${escapeFilterValue(query.tag)}`)
-  if (query.industry) filters.push(`industry = ${escapeFilterValue(query.industry)}`)
-  if (query.country) filters.push(`country = ${escapeFilterValue(query.country)}`)
-  if (query.category) filters.push(`category = ${escapeFilterValue(query.category)}`)
 
   const data = await listRecordPage<PocketBaseLead>('leads', {
     page: query.page,
     perPage: query.perPage,
     // Open leads: oldest first so stale ones surface; otherwise newest first.
     sort: query.status === OPEN_LEADS ? 'created' : '-created',
-    filter: filters.length ? filters.join(' && ') : undefined,
+    filter,
   })
 
   return {
@@ -96,23 +99,13 @@ export async function getLeadFilterOptions(): Promise<LeadFilterOptions> {
     Set<string>
   >
 
-  let page = 1
-  let totalPages = 1
-  do {
-    const data = await listRecordPage<Pick<PocketBaseLead, typeof fields[number]>>('leads', {
-      page,
-      perPage: 500,
-      fields: fields.join(','),
-    })
-    for (const record of data.items) {
-      for (const field of fields) {
-        const value = record[field]?.trim()
-        if (value) seen[field].add(value)
-      }
+  const records = await listRecords<Pick<PocketBaseLead, typeof fields[number]>>('leads', { select: fields.join(',') })
+  for (const record of records) {
+    for (const field of fields) {
+      const value = record[field]?.trim()
+      if (value) seen[field].add(value)
     }
-    totalPages = data.totalPages
-    page += 1
-  } while (page <= totalPages)
+  }
 
   values.industries = [...seen.industry].sort()
   values.countries = [...seen.country].sort()
@@ -122,17 +115,11 @@ export async function getLeadFilterOptions(): Promise<LeadFilterOptions> {
 }
 
 export async function createLead(body: Record<string, unknown>): Promise<PocketBaseLead> {
-  return createRecord<PocketBaseLead>('leads', {
-    ...body,
-    created: new Date().toISOString(),
-  })
+  return createRecord<PocketBaseLead>('leads', body)
 }
 
 export async function updateLead(id: string, body: Record<string, unknown>): Promise<PocketBaseLead> {
-  return updateRecord<PocketBaseLead>('leads', id, {
-    ...body,
-    updated: new Date().toISOString(),
-  })
+  return updateRecord<PocketBaseLead>('leads', id, body)
 }
 
 export async function deleteLead(id: string): Promise<void> {
@@ -141,20 +128,8 @@ export async function deleteLead(id: string): Promise<void> {
 
 async function getExistingLeads(): Promise<Map<string, Pick<PocketBaseLead, 'id' | 'email'>>> {
   const existing = new Map<string, Pick<PocketBaseLead, 'id' | 'email'>>()
-  let page = 1
-  let totalPages = 1
-
-  do {
-    const data = await listRecordPage<Pick<PocketBaseLead, 'id' | 'email'>>('leads', {
-      page,
-      perPage: 500,
-      fields: 'id,email',
-    })
-    for (const record of data.items) existing.set(record.email.toLowerCase(), record)
-    totalPages = data.totalPages
-    page += 1
-  } while (page <= totalPages)
-
+  const records = await listRecords<Pick<PocketBaseLead, 'id' | 'email'>>('leads', { select: 'id,email' })
+  for (const record of records) existing.set(record.email.toLowerCase(), record)
   return existing
 }
 
@@ -277,25 +252,24 @@ export interface LeadStats {
   addedLastWeek: number
 }
 
-async function countLeads(filter?: string): Promise<number> {
-  const page = await listRecordPage<PocketBaseLead>('leads', { page: 1, perPage: 1, filter, fields: 'id' })
-  return page.totalItems
+function countLeads(filter?: QueryFilter): Promise<number> {
+  return countRecords('leads', filter)
 }
 
 export async function getLeadStats(): Promise<LeadStats> {
   const day = 24 * 60 * 60 * 1000
-  const ago = (days: number) => `'${new Date(Date.now() - days * day).toISOString().replace('T', ' ')}'`
+  const ago = (days: number) => new Date(Date.now() - days * day).toISOString()
   const [total, open, untouched, highIntentUntouched, inConversation, converted, unsubscribed, addedThisWeek, addedTwoWeeks] =
     await Promise.all([
       countLeads(),
-      countLeads(CLOSED_LEAD_FILTER),
-      countLeads(`status = 'new'`),
-      countLeads(`status = 'new' && ${HIGH_INTENT_FILTER}`),
-      countLeads(`status = 'replied' || status = 'interested'`),
-      countLeads(`status = 'converted'`),
-      countLeads(`status = 'unsubscribed'`),
-      countLeads(`created >= ${ago(7)}`),
-      countLeads(`created >= ${ago(14)}`),
+      countLeads(openLeads),
+      countLeads((q) => q.eq('status', 'new')),
+      countLeads((q) => highIntent(q.eq('status', 'new'))),
+      countLeads((q) => q.in('status', ['replied', 'interested'])),
+      countLeads((q) => q.eq('status', 'converted')),
+      countLeads((q) => q.eq('status', 'unsubscribed')),
+      countLeads((q) => q.gte('created', ago(7))),
+      countLeads((q) => q.gte('created', ago(14))),
     ])
   return {
     total, open, untouched, highIntentUntouched, inConversation, converted, unsubscribed,

@@ -1,12 +1,14 @@
 import axios from 'axios'
+import { functionsBaseUrl, supabase } from '../lib/supabase'
 import { useAuthStore } from '../store/auth'
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: functionsBaseUrl,
 })
 
-api.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().token
+api.interceptors.request.use(async (config) => {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -16,8 +18,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    const isLoginEndpoint = err.config?.url?.includes('/auth-with-password')
-    if (err.response?.status === 401 && !isLoginEndpoint) {
+    if (err.response?.status === 401) {
       useAuthStore.getState().logout()
       window.location.href = '/login'
     }

@@ -2,7 +2,7 @@ import api from './client'
 import type { AxiosRequestConfig } from 'axios'
 
 /**
- * Pipeline requests are served by PocketBase's custom routes, not the legacy
+ * Pipeline requests are served by the api Edge Function's custom routes, not the legacy
  * Python service. Keep the route transport here so pages don't own API paths.
  */
 const pipelineApi = {

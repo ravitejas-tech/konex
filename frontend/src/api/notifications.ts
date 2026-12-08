@@ -1,4 +1,4 @@
-import { escapeFilterValue, listRecordPage, updateRecord } from './records'
+import { countRecords, listRecordPage, listRecords, updateRecord } from './records'
 
 export interface PocketBaseNotification {
   id: string
@@ -15,20 +15,15 @@ export interface PocketBaseNotificationList {
 }
 
 export async function listNotifications(username: string): Promise<PocketBaseNotificationList> {
-  const [recent, unread] = await Promise.all([
+  const [recent, unreadCount] = await Promise.all([
     listRecordPage<PocketBaseNotification>('notifications', {
       page: 1,
       perPage: 50,
       sort: '-created',
     }),
-    listRecordPage<PocketBaseNotification>('notifications', {
-      page: 1,
-      perPage: 1,
-      filter: `user = ${escapeFilterValue(username)} && is_read = false`,
-      fields: 'id',
-    }),
+    countRecords('notifications', (q) => q.eq('user', username).eq('is_read', false)),
   ])
-  return { items: recent.items, unread_count: unread.totalItems }
+  return { items: recent.items, unread_count: unreadCount }
 }
 
 export function markNotificationRead(id: string): Promise<PocketBaseNotification> {
@@ -36,25 +31,12 @@ export function markNotificationRead(id: string): Promise<PocketBaseNotification
 }
 
 export async function markAllNotificationsRead(username: string): Promise<void> {
-  const filter = `user = ${escapeFilterValue(username)} && is_read = false`
-  let page = 1
-  let totalPages = 1
-  const ids: string[] = []
-
-  do {
-    const result = await listRecordPage<Pick<PocketBaseNotification, 'id'>>('notifications', {
-      page,
-      perPage: 500,
-      filter,
-      fields: 'id',
-    })
-    ids.push(...result.items.map((item) => item.id))
-    totalPages = result.totalPages
-    page += 1
-  } while (page <= totalPages)
-
+  const unread = await listRecords<Pick<PocketBaseNotification, 'id'>>('notifications', {
+    select: 'id',
+    filter: (q) => q.eq('user', username).eq('is_read', false),
+  })
   const failures: string[] = []
-  await Promise.all(ids.map(async (id) => {
+  await Promise.all(unread.map(async ({ id }) => {
     try {
       await updateRecord('notifications', id, { is_read: true })
     } catch (error) {

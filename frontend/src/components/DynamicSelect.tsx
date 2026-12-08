@@ -27,7 +27,7 @@ export const DynamicSelect: React.FC<DynamicSelectProps> = ({
   // Load custom options from localStorage + defaults
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(`scoutr_dyn_${storageKey}`);
+      const saved = localStorage.getItem(`konex_dyn_${storageKey}`);
       const custom: string[] = saved ? JSON.parse(saved) : [];
       const combined = Array.from(new Set([...defaultOptions, ...custom].filter(Boolean)));
       if (value && !combined.includes(value)) {
@@ -58,11 +58,11 @@ export const DynamicSelect: React.FC<DynamicSelectProps> = ({
       const updatedOptions = [...options, trimmed];
       setOptions(updatedOptions);
       try {
-        const saved = localStorage.getItem(`scoutr_dyn_${storageKey}`);
+        const saved = localStorage.getItem(`konex_dyn_${storageKey}`);
         const custom: string[] = saved ? JSON.parse(saved) : [];
         if (!custom.includes(trimmed)) {
           custom.push(trimmed);
-          localStorage.setItem(`scoutr_dyn_${storageKey}`, JSON.stringify(custom));
+          localStorage.setItem(`konex_dyn_${storageKey}`, JSON.stringify(custom));
         }
       } catch (err) {
         console.error(err);

@@ -4,8 +4,6 @@ import toast from 'react-hot-toast'
 import { listRecords } from '../api/records'
 import type { PipelineItem, PipelineStage } from '../types/pipeline'
 import { PROPOSAL_REQUEST_STAGE } from '../lib/dealProposal'
-import { DEFAULT_SOW_TEMPLATE_ID } from '../lib/sowTemplates'
-import SowTemplatePicker from './SowTemplatePicker'
 
 export interface ProposalPromptParams {
   dealId: string
@@ -16,7 +14,6 @@ export interface ProposalPromptParams {
   leadEmail: string
   amount?: number
   templateId?: string
-  sowTemplateId?: string
 }
 
 interface Props {
@@ -51,7 +48,6 @@ export default function ProposalPromptModal({ deal, sourceStageSlug, stages, onC
   const [leadName, setLeadName] = useState(deal.contact_name || '')
   const [leadEmail, setLeadEmail] = useState(deal.contact_email || '')
   const [templateId, setTemplateId] = useState('')
-  const [sowTemplateId, setSowTemplateId] = useState(DEFAULT_SOW_TEMPLATE_ID)
   const [templates, setTemplates] = useState<{ id: string; name: string; subject: string }[]>([])
 
   useEffect(() => {
@@ -86,7 +82,6 @@ export default function ProposalPromptModal({ deal, sourceStageSlug, stages, onC
       leadEmail: leadEmail.trim(),
       amount: deal.amount || 0,
       templateId: templateId || undefined,
-      sowTemplateId: sowTemplateId || undefined,
     })
   }
 
@@ -137,11 +132,7 @@ export default function ProposalPromptModal({ deal, sourceStageSlug, stages, onC
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-7">
-          <Step n={1} title="Scope of work">
-            <SowTemplatePicker value={sowTemplateId} onChange={setSowTemplateId} />
-          </Step>
-
-          <Step n={2} title="Email">
+          <Step n={1} title="Email">
             <label className="block">
               <Label>Subject line</Label>
               <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={defaultSubject} className="field" />
@@ -155,7 +146,7 @@ export default function ProposalPromptModal({ deal, sourceStageSlug, stages, onC
             </label>
           </Step>
 
-          <Step n={3} title="Recipient">
+          <Step n={2} title="Recipient">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block">
                 <Label>Contact name</Label>

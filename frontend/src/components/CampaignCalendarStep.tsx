@@ -93,7 +93,7 @@ export default function CampaignCalendarStep({ campaign, onGoToChannels }: { cam
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Claude turns the timeline and channels into calendar entries, each with a post written for every platform in THOB's voice. You review everything before it reaches the calendar.
+          Claude turns the timeline and channels into calendar entries, each with a post written for every platform in your brand's voice. You review everything before it reaches the calendar.
         </p>
         <button
           onClick={() => draft.mutate()}

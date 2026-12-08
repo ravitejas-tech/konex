@@ -50,7 +50,7 @@ export default function EmailBlasts() {
           <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
         ) : isError ? (
           <div role="alert" className="py-16 text-center text-sm text-destructive">
-            Unable to load email blasts from PocketBase.
+            Unable to load email blasts.
           </div>
         ) : !blasts?.length ? (
           <div className="py-16 text-center text-sm text-muted-foreground">

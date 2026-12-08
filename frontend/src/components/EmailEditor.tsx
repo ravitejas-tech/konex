@@ -653,7 +653,7 @@ export default function EmailEditor({
               <div className="flex items-center gap-1 text-muted-foreground font-semibold">
                 From:{" "}
                 <span className="text-foreground font-normal">
-                  Scoutr campaigns &lt;campaigns@scoutr.ai&gt;
+                  Konex campaigns &lt;campaigns@example.com&gt;
                 </span>
               </div>
               <div className="flex items-center gap-1 text-muted-foreground font-semibold">

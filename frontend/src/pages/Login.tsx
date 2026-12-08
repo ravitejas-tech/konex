@@ -1,11 +1,10 @@
 import { useState, FormEvent } from 'react'
-import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
-import { authenticateUser } from '../api/auth'
+import { AuthFailure, authenticateUser } from '../api/auth'
 import { useAuthStore } from '../store/auth'
 
 export default function Login() {
-  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -17,18 +16,11 @@ export default function Login() {
     setLoading(true)
     setError('')
     try {
-      const { token, user } = await authenticateUser(username, password)
+      const { token, user } = await authenticateUser(email, password)
       setAuth(token, user)
       navigate('/dashboard')
     } catch (requestError: unknown) {
-      const message = axios.isAxiosError<{ message?: string }>(requestError)
-        ? requestError.response?.data?.message
-        : undefined
-      setError(
-        message?.includes("doesn't satisfy the collection requirements to authenticate")
-          ? 'This account is inactive. Ask an administrator to set is_active to true in PocketBase, then try again.'
-          : message || 'Invalid username or password',
-      )
+      setError(requestError instanceof AuthFailure ? requestError.message : 'Could not sign in. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -39,7 +31,7 @@ export default function Login() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold tracking-tight">
-            Sco<span className="text-primary">u</span>tr
+            Kon<span className="text-primary">e</span>x
           </h1>
           <p className="text-muted-foreground text-sm mt-1">Email campaigns &amp; lead management</p>
         </div>
@@ -48,15 +40,16 @@ export default function Login() {
           <h2 className="text-lg font-semibold mb-6">Sign in</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Username</label>
+              <label className="block text-sm font-medium text-foreground mb-1">Email</label>
               <input
-                type="text"
+                type="email"
                 required
                 autoFocus
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-                placeholder="sakshi"
+                placeholder="you@company.com"
               />
             </div>
             <div>
@@ -64,6 +57,7 @@ export default function Login() {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"

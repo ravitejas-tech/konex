@@ -11,7 +11,6 @@ import {
   Sparkles,
   Calendar,
   UserCheck,
-  ExternalLink,
   GitBranch,
 } from 'lucide-react'
 import api from '../api/client'
@@ -19,9 +18,6 @@ import proposalApi, { getProposalLead, PROPOSAL_INTEGRATION_NOTICE } from '../ap
 import { listSenders, type PocketBaseSenderAccount } from '../api/senders'
 import { createLead, listLeads, type PocketBaseLead } from '../api/leads'
 import type { NativeProposalList as ProposalListResponse } from '../api/proposals'
-import { SOW_TEMPLATES } from '../lib/sowTemplates'
-import { DEFAULT_THOB_PROPOSAL_DATA, type ThobProposalData } from '../types/thob_proposal'
-import LiveProposalPDFEditor, { type PdfEditorSection } from '../components/LiveProposalPDFEditor'
 import { useNextProposalNumber, NEXT_PROPOSAL_NUMBER_KEY } from '../lib/proposalNumber'
 import EmailEditor from '../components/EmailEditor'
 import LeadSearchSelect from '../components/LeadSearchSelect'
@@ -57,18 +53,7 @@ export default function NewProposal() {
   const [bcc, setBcc] = useState('')
   const [deadline, setDeadline] = useState('')
   const [reminder, setReminder] = useState('')
-
-  // Scope of Work template & customization state
-  const [selectedSowTemplateId, setSelectedSowTemplateId] = useState<string>('')
-  const [livePdfEditorOpen, setLivePdfEditorOpen] = useState(false)
-  const [pdfCustomized, setPdfCustomized] = useState(false)
-  const [pdfEditorSection, setPdfEditorSection] = useState<PdfEditorSection | undefined>()
-  const [pdfData, setPdfData] = useState<ThobProposalData>(() => ({
-    ...DEFAULT_THOB_PROPOSAL_DATA,
-    proposal_for: '',
-    client_name: '',
-    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-  }))
+  const [proposalNumber, setProposalNumber] = useState('')
 
   const [mode, setMode] = useState<ContentMode>('template')
   const [templateId, setTemplateId] = useState('')
@@ -97,9 +82,6 @@ export default function NewProposal() {
 
     const templateIdParam = searchParams.get('template_id')
     const subjectParam = searchParams.get('subject')
-    const sowTemplateParam = searchParams.get('sow_template_id')
-
-    if (sowTemplateParam) handleSelectSowTemplate(sowTemplateParam)
 
     if (templateIdParam) {
       setTemplateId(templateIdParam)
@@ -185,50 +167,11 @@ export default function NewProposal() {
     resolveLead()
   }, [searchParams])
 
-  // Keep pdfData cover & client details in sync whenever lead is selected/resolved
-  useEffect(() => {
-    if (lead) {
-      setPdfData((prev) => ({
-        ...prev,
-        proposal_for: lead.company || lead.name || '',
-        client_name: lead.name || '',
-        client_contact_person: lead.name || '',
-        client_city: lead.city || 'Pune',
-      }))
-    }
-  }, [lead])
-
   // Suggest the next free number once; after that the user's edit wins
   const { data: nextNumber } = useNextProposalNumber(true)
   useEffect(() => {
-    if (nextNumber) setPdfData((prev) => (prev.proposal_number ? prev : { ...prev, proposal_number: nextNumber }))
+    if (nextNumber) setProposalNumber((prev) => prev || nextNumber)
   }, [nextNumber])
-
-  const handleSelectSowTemplate = (tplId: string) => {
-    setSelectedSowTemplateId(tplId)
-    setPdfCustomized(false)
-    const tpl = SOW_TEMPLATES.find((t) => t.id === tplId)
-    if (!tpl) return
-    setPdfData((prev) => ({
-      ...prev,
-      scope_of_work: {
-        ...tpl.scope_of_work,
-      },
-    }))
-    if (mode === 'write' || !mode) {
-      if (!subject || subject.startsWith('Proposal:')) {
-        setSubject(tpl.default_email_subject)
-      }
-      if (!bodyHtml) {
-        setBodyHtml(tpl.default_email_body)
-      }
-    }
-  }
-
-  const selectedSowTemplate = useMemo(
-    () => SOW_TEMPLATES.find((t) => t.id === selectedSowTemplateId) || null,
-    [selectedSowTemplateId]
-  )
 
   const addFiles = (list: FileList | null) => {
     if (!list) return
@@ -268,10 +211,8 @@ export default function NewProposal() {
         bcc_emails: parseEmails(bcc),
         deadline: deadline ? new Date(deadline).toISOString() : null,
         reminder_date: reminder ? new Date(reminder).toISOString() : null,
-        sow_template_id: selectedSowTemplateId,
-        pdf_data_json: JSON.stringify(pdfData),
         separate_reason: openProposals.length > 0 ? separateReason.trim() : null,
-        proposal_number: pdfData.proposal_number.trim() || null,
+        proposal_number: proposalNumber.trim() || null,
         deal_id: searchParams.get('deal_id'),
       }
       if (mode === 'template') {
@@ -289,19 +230,21 @@ export default function NewProposal() {
       qc.invalidateQueries({ queryKey: ['proposals'] })
       qc.invalidateQueries({ queryKey: NEXT_PROPOSAL_NUMBER_KEY })
       const status = res.data?.status
-      if (status === 'pending_approval') {
+      if (status === 'sent') {
+        toast.success('Proposal approved and emailed to the client')
+      } else if (status === 'pending_approval') {
         toast.success('Proposal submitted for authority approval (Admin & Accounts Team)')
       } else {
-        toast.success('Proposal approved and sent successfully')
+        toast.success('Proposal created')
       }
       navigate('/proposals')
     },
     onError: (err: any) => {
       const createdId = err?.response?.headers?.['x-proposal-id']
-      if (err?.response?.status === 503 && createdId) {
-        // Proposal was saved as approved but its PDF failed — open it so it can be dispatched.
+      if (createdId) {
+        // Saved, but the email or its files failed — open it so it can be fixed or dispatched.
         qc.invalidateQueries({ queryKey: ['proposals'] })
-        toast.error(err.response.data?.detail || 'Unable to generate proposal PDF. Please try again.')
+        toast.error(err.response.data?.detail || 'Proposal saved, but the email could not be sent.')
         navigate(`/proposals/${createdId}`)
       } else if (err?.response?.status === 413) {
         const msg =
@@ -312,9 +255,7 @@ export default function NewProposal() {
         // Number taken — offer the next free one; the user can still change it
         toast.error(err.response.data?.detail || 'That proposal number is already used')
         qc.invalidateQueries({ queryKey: NEXT_PROPOSAL_NUMBER_KEY })
-        proposalApi.get('/proposals/next-number').then((r) =>
-          setPdfData((prev) => ({ ...prev, proposal_number: r.data.proposal_number })),
-        )
+        proposalApi.get('/proposals/next-number').then((r) => setProposalNumber(r.data.proposal_number))
       } else {
         toast.error(err?.response?.data?.detail || 'Failed to create proposal')
       }
@@ -329,10 +270,6 @@ export default function NewProposal() {
     }
     if (!effectiveSenderId) {
       toast.error('Please add a sender account first')
-      return
-    }
-    if (!selectedSowTemplateId) {
-      toast.error('Please select a Scope of Work template to continue')
       return
     }
     if (mode === 'template' && !templateId) {
@@ -504,6 +441,15 @@ export default function NewProposal() {
                 </div>
               </div>
 
+              <Field label="Proposal Number">
+                <input
+                  value={proposalNumber}
+                  onChange={(e) => setProposalNumber(e.target.value)}
+                  placeholder="PROP/023"
+                  className="input font-mono"
+                />
+              </Field>
+
               {mode === 'template' ? (
                 templates.length === 0 ? (
                   <p className="text-sm text-destructive">
@@ -566,72 +512,10 @@ export default function NewProposal() {
                         </p>
                       </div>
                     )}
-
-                    {/* 2. Scope of Work Template (Directly below Proposal Template) */}
-                    <Field label="Scope of Work Template" required>
-                      <select
-                        value={selectedSowTemplateId}
-                        onChange={(e) => handleSelectSowTemplate(e.target.value)}
-                        className="input font-medium py-2.5 text-sm"
-                      >
-                        <option value="">-- Select a Scope of Work Template --</option>
-                        {SOW_TEMPLATES.map((tpl) => (
-                          <option key={tpl.id} value={tpl.id}>
-                            {tpl.name}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-
-                    {selectedSowTemplate && (
-                      <div className="p-3.5 bg-muted/40 rounded-lg text-xs space-y-2 border border-stone-300 dark:border-stone-700/60">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-foreground">{selectedSowTemplate.name}</span>
-                            <span className="text-[10px] text-primary bg-primary/15 border border-stone-300 dark:border-stone-700/60 px-2 py-0.5 rounded font-medium">
-                            {selectedSowTemplate.category}
-                          </span>
-                        </div>
-                        <p className="text-muted-foreground line-clamp-2 text-[11px]">
-                          {selectedSowTemplate.description}
-                        </p>
-                      </div>
-                    )}
-
-                    {selectedSowTemplate && (
-                      <PdfCustomizerCallout
-                        deliverables={pdfData.scope_of_work?.primary_deliverables?.length || 0}
-                        customized={pdfCustomized}
-                        onOpen={() => setLivePdfEditorOpen(true)}
-                      />
-                    )}
                   </div>
                 )
               ) : (
                 <div className="space-y-4">
-                  {/* Scope of Work Template */}
-                  <Field label="Scope of Work Template" required>
-                    <select
-                      value={selectedSowTemplateId}
-                      onChange={(e) => handleSelectSowTemplate(e.target.value)}
-                      className="input font-medium py-2.5 text-sm"
-                    >
-                      <option value="">-- Select a Scope of Work Template --</option>
-                      {SOW_TEMPLATES.map((tpl) => (
-                        <option key={tpl.id} value={tpl.id}>
-                          {tpl.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-
-                  {selectedSowTemplate && (
-                    <PdfCustomizerCallout
-                      deliverables={pdfData.scope_of_work?.primary_deliverables?.length || 0}
-                      customized={pdfCustomized}
-                      onOpen={() => setLivePdfEditorOpen(true)}
-                    />
-                  )}
-
                   <Field label="Subject Line" required>
                     <input
                       value={subject}
@@ -677,7 +561,7 @@ export default function NewProposal() {
                   />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  The Scope of Work proposal PDF is attached automatically. Add any additional files here (optional).
+                  Sent with the proposal email (optional).
                 </p>
                 {attachmentError && (
                   <p className="text-[11px] font-medium text-destructive">{attachmentError}</p>
@@ -777,57 +661,10 @@ export default function NewProposal() {
             reminder={reminder}
             mode={mode}
             templateId={templateId}
-            pdfData={selectedSowTemplateId ? pdfData : null}
-            onOpenCustomizer={(section) => {
-              setPdfEditorSection(section)
-              setLivePdfEditorOpen(true)
-            }}
           />
         </div>
       </div>
 
-      {/* Live 13-Page PDF Editor Modal */}
-      <LiveProposalPDFEditor
-        nativeProposalRoutes
-        isOpen={livePdfEditorOpen}
-        onClose={() => {
-          setLivePdfEditorOpen(false)
-          setPdfEditorSection(undefined)
-        }}
-        initialSection={pdfEditorSection}
-        initialData={pdfData}
-        readOnly={false}
-        onSave={(updatedData) => {
-          setPdfData(updatedData)
-          setPdfCustomized(true)
-        }}
-      />
-    </div>
-  )
-}
-
-function PdfCustomizerCallout({ deliverables, customized, onOpen }: { deliverables: number; customized: boolean; onOpen: () => void }) {
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-border border-l-[3px] border-l-primary bg-background/50 px-4 py-3">
-      <FileText size={18} className="text-primary shrink-0 hidden sm:block" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold">Customize the proposal PDF</h3>
-          {customized && <span className="text-[11px] font-medium text-emerald-400">Edited</span>}
-        </div>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          This is the document your client reads, so review the scope, pricing and terms before sending.
-          {' '}{deliverables} deliverables included.
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-lg border border-primary/50 text-primary hover:bg-primary/10 transition-colors"
-      >
-        {customized ? 'Edit again' : 'Open customizer'}
-        <ExternalLink size={13} />
-      </button>
     </div>
   )
 }

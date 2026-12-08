@@ -1,5 +1,6 @@
 import api from './client'
-import { createRecord, deleteRecord, escapeFilterValue, getRecord, listRecords, updateRecord } from './records'
+import { BUCKETS, removeRecordFiles, uploadRecordFile } from '../lib/supabase'
+import { createRecord, deleteRecord, getRecord, listRecords, updateRecord } from './records'
 import type { PostStatus } from '../lib/platforms'
 import type { CalendarConfigItem, CalendarEntry, Campaign } from '../types'
 
@@ -141,16 +142,32 @@ export function listSocialPosts(): Promise<SocialPost[]> {
   return listRecords<SocialPost>('social_posts', { sort: 'created' })
 }
 
-export function getSocialPost(id: string): Promise<SocialPost> {
-  return getRecord<SocialPost>('social_posts', id, { expand: 'entry,campaign' })
+type SocialPostRow = Omit<SocialPost, 'expand'> & {
+  expand_entry?: NonNullable<SocialPost['expand']>['entry'] | null
+  expand_campaign?: NonNullable<SocialPost['expand']>['campaign'] | null
 }
 
-export function listCampaignPosts(campaignId: string): Promise<SocialPost[]> {
-  return listRecords<SocialPost>('social_posts', {
-    filter: `campaign = ${escapeFilterValue(campaignId)}`,
-    expand: 'entry',
+const ENTRY_EMBED = 'expand_entry:calendar_entries(id,title,publish_date,description,status,execution_notes,ai_generated)'
+const CAMPAIGN_EMBED = 'expand_campaign:marketing_campaigns(id,name)'
+
+function withExpand({ expand_entry, expand_campaign, ...post }: SocialPostRow): SocialPost {
+  const expand: SocialPost['expand'] = {}
+  if (expand_entry) expand.entry = expand_entry
+  if (expand_campaign) expand.campaign = expand_campaign
+  return { ...post, expand }
+}
+
+export async function getSocialPost(id: string): Promise<SocialPost> {
+  return withExpand(await getRecord<SocialPostRow>('social_posts', id, `*,${ENTRY_EMBED},${CAMPAIGN_EMBED}`))
+}
+
+export async function listCampaignPosts(campaignId: string): Promise<SocialPost[]> {
+  const rows = await listRecords<SocialPostRow>('social_posts', {
+    select: `*,${ENTRY_EMBED}`,
+    filter: (q) => q.eq('campaign', campaignId),
     sort: 'created',
   })
+  return rows.map(withExpand)
 }
 
 /** The day a post shows on the calendar: its own date if it was moved, else its entry's. */
@@ -274,14 +291,29 @@ export async function cancelVisual(id: string): Promise<void> {
   await api.post(visualPath(id, 'cancel'))
 }
 
+const MAX_POST_REFERENCES = 12
+
 export async function addPostReferences(id: string, files: File[]): Promise<SocialPost> {
-  const form = new FormData()
-  for (const file of files) form.append('references+', file)
-  const { data } = await api.patch<SocialPost>(`/collections/social_posts/records/${encodeURIComponent(id)}`, form)
-  return data
+  const current = await getRecord<Pick<SocialPost, 'references'>>('social_posts', id, 'references')
+  const existing = current.references ?? []
+  if (existing.length + files.length > MAX_POST_REFERENCES) {
+    throw new Error(`A post can have at most ${MAX_POST_REFERENCES} references.`)
+  }
+  const uploaded: string[] = []
+  try {
+    for (const file of files) uploaded.push(await uploadRecordFile(BUCKETS.socialPosts, id, file))
+    return await updateRecord<SocialPost>('social_posts', id, { references: [...existing, ...uploaded] })
+  } catch (error) {
+    await removeRecordFiles(BUCKETS.socialPosts, id, uploaded).catch(() => undefined)
+    throw error
+  }
 }
 
 export async function removePostReference(id: string, name: string): Promise<SocialPost> {
-  const { data } = await api.patch<SocialPost>(`/collections/social_posts/records/${encodeURIComponent(id)}`, { 'references-': [name] })
-  return data
+  const current = await getRecord<Pick<SocialPost, 'references'>>('social_posts', id, 'references')
+  const post = await updateRecord<SocialPost>('social_posts', id, {
+    references: (current.references ?? []).filter((ref) => ref !== name),
+  })
+  await removeRecordFiles(BUCKETS.socialPosts, id, [name]).catch(() => undefined)
+  return post
 }

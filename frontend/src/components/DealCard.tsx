@@ -5,9 +5,8 @@ import {
 } from 'lucide-react'
 import type { PipelineItem } from '../types/pipeline'
 import { formatDateTime, formatDate } from '../utils/date'
-import { proposalPdfPath, openProposalPdf } from '../lib/proposalDetails'
-import { sowFileName } from '../lib/dealProposal'
-import { proposalTiming, shortINR } from '../lib/pipelineStats'
+import { proposalFile, openSavedAttachment } from '../lib/proposalDetails'
+import { proposalTiming } from '../lib/pipelineStats'
 import SourcePill from './SourcePill'
 import { dealPhase, initials, closeDateInfo, distinctCategory, dealAddress, moneyTone, MONEY_TEXT, MONEY_TINT } from '../lib/dealCard'
 
@@ -27,8 +26,7 @@ interface DealCardProps {
 const DealCard: React.FC<DealCardProps> = ({ deal, onEdit, onCopy }) => {
   const phase = dealPhase(deal.stage)
   const proposal = deal.proposal
-  const pdfPath = proposal ? proposalPdfPath(proposal) : null
-  const hasSow = !!proposal && proposal.proposal_type === 'manually_added' && !!sowFileName(proposal)
+  const file = proposal ? proposalFile(proposal) : null
   const timing = phase === 'proposal' && proposal ? proposalTiming(proposal.sent_at, new Date(), proposal.status) : null
   const close = phase === 'early' ? closeDateInfo(deal.expected_close_date) : null
   const category = distinctCategory(deal)
@@ -38,12 +36,6 @@ const DealCard: React.FC<DealCardProps> = ({ deal, onEdit, onCopy }) => {
   const tone = moneyTone(deal.stage)
   // No amount entered yet: say nothing rather than ₹0.00
   const hasAmount = (Number(deal.amount) || 0) > 0
-  const breakdown = phase === 'proposal' && proposal
-    ? [
-        (proposal.one_time_total || 0) > 0 ? `One-time ${shortINR(proposal.one_time_total!)}` : null,
-        (proposal.subscription_total || 0) > 0 ? `Subscription ${shortINR(proposal.subscription_total!)}` : null,
-      ].filter(Boolean).join(' · ')
-    : ''
   const showValueBox = hasAmount || !!proposal || !!timing || !!close
     || (phase === 'won' && !!deal.closed_at) || (phase === 'lost' && !!deal.loss_reason)
 
@@ -125,19 +117,18 @@ const DealCard: React.FC<DealCardProps> = ({ deal, onEdit, onCopy }) => {
           {proposal && (
             <button
               type="button"
-              disabled={!pdfPath}
-              onClick={(e) => { e.stopPropagation(); if (pdfPath) openProposalPdf(pdfPath) }}
-              title={pdfPath ? (hasSow ? 'View SOW PDF' : 'View proposal PDF') : 'No PDF attached'}
+              disabled={!file}
+              onClick={(e) => { e.stopPropagation(); if (file) openSavedAttachment(proposal.id, file) }}
+              title={file ? 'View SOW PDF' : 'No PDF attached'}
               className="shrink-0 inline-flex max-w-[55%] items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400 hover:bg-amber-500/20 disabled:cursor-default disabled:hover:bg-amber-500/10 transition-colors"
             >
               <FileText size={10} className="shrink-0" />
-              <span className="truncate">{proposal.proposal_number || 'Proposal'}{pdfPath ? (hasSow ? ' · SOW' : ' · PDF') : ''}</span>
+              <span className="truncate">{proposal.proposal_number || 'Proposal'}{file ? ' · SOW' : ''}</span>
             </button>
           )}
         </div>
         )}
 
-        {breakdown && <div className="text-[10px] text-muted-foreground truncate">{breakdown}</div>}
         {timing && (
           <div className={`flex items-center gap-1 text-[10px] font-semibold ${TONE[timing.tone]}`} title="Clients have 30 days to respond to a proposal">
             <Clock size={10} className="shrink-0" /> <span className="truncate">{timing.label}</span>
@@ -146,7 +137,7 @@ const DealCard: React.FC<DealCardProps> = ({ deal, onEdit, onCopy }) => {
         {phase === 'proposal' && proposal && (
           <div className="text-[10px] text-muted-foreground truncate">
             {proposal.proposal_type === 'manually_added'
-              ? 'Sent outside Scoutr'
+              ? 'Sent outside Konex'
               : `v${proposal.current_version} · ${proposal.status_label}`}
           </div>
         )}

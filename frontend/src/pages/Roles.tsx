@@ -149,7 +149,7 @@ export default function Roles() {
         <KeyRound size={22} className="text-primary" />
         <div>
           <h1 className="text-xl font-semibold">Roles &amp; Permissions</h1>
-          <p className="text-sm text-muted-foreground">Choose which parts of Scoutr each role can open.</p>
+          <p className="text-sm text-muted-foreground">Choose which parts of Konex each role can open.</p>
         </div>
       </div>
 

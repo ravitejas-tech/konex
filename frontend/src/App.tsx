@@ -34,20 +34,30 @@ import DesignSettings from './pages/DesignSettings'
 import VPIManagement from './pages/VPIManagement'
 import LeadVPIPage from './pages/LeadVPIPage'
 import { refreshAuthenticatedUser } from './api/auth'
+import { supabase } from './lib/supabase'
 import { useAuthStore } from './store/auth'
 
 export default function App() {
-  const token = useAuthStore((state) => state.token)
+  const hasToken = useAuthStore((state) => !!state.token)
   const setAuth = useAuthStore((state) => state.setAuth)
+  const setToken = useAuthStore((state) => state.setToken)
   const logout = useAuthStore((state) => state.logout)
 
   // Refresh user profile on every page load so module list stays current
   useEffect(() => {
-    if (!token) return
-    refreshAuthenticatedUser(token)
-      .then(({ token: refreshedToken, user }) => setAuth(refreshedToken, user))
+    if (!hasToken) return
+    refreshAuthenticatedUser()
+      .then(({ token, user }) => setAuth(token, user))
       .catch(() => logout())
-  }, [token, setAuth, logout])
+  }, [hasToken, setAuth, logout])
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') useAuthStore.setState({ token: null, user: null })
+      else if (session && event === 'TOKEN_REFRESHED') setToken(session.access_token)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [setToken])
 
   return (
     <BrowserRouter>

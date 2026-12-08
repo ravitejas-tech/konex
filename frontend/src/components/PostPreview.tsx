@@ -18,6 +18,9 @@ type Props = {
 // Where each platform folds a long caption behind "see more".
 const FOLD: Record<string, number> = { linkedin: 210, facebook: 480, instagram: 125 }
 const X_LIMIT = 280
+const BRAND_NAME = 'Your brand'
+const BRAND_HANDLE = '@yourbrand'
+const BRAND_INITIALS = 'YB'
 
 function Avatar({ size = 40 }: { size?: number }) {
   return (
@@ -25,7 +28,7 @@ function Avatar({ size = 40 }: { size?: number }) {
       className="flex shrink-0 items-center justify-center rounded-full bg-foreground text-background font-bold"
       style={{ width: size, height: size, fontSize: size * 0.3 }}
     >
-      thob
+      {BRAND_INITIALS}
     </div>
   )
 }
@@ -63,7 +66,7 @@ function Caption({ platform, copy, hashtags, inline, className = '' }: {
   if (!copy) return <p className={`text-sm italic text-muted-foreground ${className}`}>No copy yet</p>
   return (
     <div className={`text-sm leading-relaxed whitespace-pre-wrap break-words ${className}`}>
-      {inline && <span className="font-semibold mr-1">thob</span>}
+      {inline && <span className="font-semibold mr-1">{BRAND_NAME}</span>}
       {shown}
       {folded && (
         <>
@@ -89,7 +92,7 @@ function LinkedInPost(props: Props) {
       <div className="flex items-start gap-2 px-4 pt-3">
         <Avatar size={48} />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold leading-tight">thob</div>
+          <div className="text-sm font-semibold leading-tight">{BRAND_NAME}</div>
           <div className="text-xs text-muted-foreground">1,204 followers</div>
           <div className="flex items-center gap-1 text-xs text-muted-foreground">Now · <Globe size={11} /></div>
         </div>
@@ -113,7 +116,7 @@ function FacebookPost(props: Props) {
       <div className="flex items-center gap-2 px-4 pt-3">
         <Avatar />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold leading-tight">thob</div>
+          <div className="text-sm font-semibold leading-tight">{BRAND_NAME}</div>
           <div className="flex items-center gap-1 text-xs text-muted-foreground">Just now · <Globe size={11} /></div>
         </div>
         <MoreHorizontal size={18} className="text-muted-foreground" />
@@ -136,7 +139,7 @@ function InstagramPost(props: Props) {
         <div className="rounded-full p-[2px]" style={{ background: 'linear-gradient(45deg, #FEDA75, #FA7E1E, #D62976, #962FBF)' }}>
           <div className="rounded-full bg-card p-[2px]"><Avatar size={28} /></div>
         </div>
-        <div className="min-w-0 flex-1 text-sm font-semibold">thob</div>
+        <div className="min-w-0 flex-1 text-sm font-semibold">{BRAND_NAME}</div>
         <MoreHorizontal size={18} />
       </div>
       <Media props={props} aspect="aspect-square" />
@@ -159,8 +162,8 @@ function XPost(props: Props) {
       <Avatar />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 text-sm">
-          <span className="font-bold">thob</span>
-          <span className="text-muted-foreground">@thobstudio · now</span>
+          <span className="font-bold">{BRAND_NAME}</span>
+          <span className="text-muted-foreground">{BRAND_HANDLE} · now</span>
           <MoreHorizontal size={16} className="ml-auto text-muted-foreground" />
         </div>
         <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">

@@ -195,7 +195,7 @@ export default function Domains() {
         <div className="text-sm text-muted-foreground py-8 text-center">Loading…</div>
       ) : isError ? (
         <div role="alert" className="surface py-12 text-center text-sm text-destructive">
-          Unable to load domain reputation records from PocketBase.
+          Unable to load domain reputation records.
         </div>
       ) : domains.length === 0 ? (
         <div className="surface p-10 text-center">

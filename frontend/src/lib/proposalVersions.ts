@@ -3,11 +3,7 @@ import { proposalCompany } from './proposalDetails'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Cover label, mirroring the backend: "Version 2 · Oct 9, 2026". */
-export const versionLabel = (n: number, when: Date = new Date()): string =>
-  `Version ${n} · ${when.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-
-/** A sent, unsigned Scoutr proposal can be revised after negotiation. */
+/** A sent, unsigned Konex proposal can be revised after negotiation. */
 export const canStartRevision = (p: Proposal): boolean =>
   p.proposal_type !== 'manually_added' && p.current_version_sent && p.status !== 'signed'
 
