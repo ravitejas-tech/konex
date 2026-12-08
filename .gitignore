@@ -1,0 +1,34 @@
+# Secrets & local env
+.env
+*.db
+
+# PocketBase runtime data and build output
+/backend/pb_data*/
+/backend/bin/
+/backend/scoutr-pocketbase
+
+# Node
+node_modules/
+dist/
+.cache/
+
+# Yarn Berry
+.pnp.cjs
+.pnp.loader.mjs
+.yarn/
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.tsbuildinfo
+
+# User uploads
+uploads/
+backend/uploads/
+*.pdf
+
+# Documentation
+docs/

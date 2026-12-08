@@ -1,0 +1,95 @@
+services:
+  backend:
+    container_name: scoutr-backend
+    image: registry.digitalocean.com/bop/scoutr-backend:latest
+    # Single instance: PocketBase owns the SQLite files in /pb_data and the reminder
+    # scheduler runs in-process, so never scale this service beyond one replica.
+    volumes:
+      - scoutr_pb_data:/pb_data
+    environment:
+      PB_DATA_DIR: /pb_data
+      FRONTEND_URL: "https://scoutr.bopconsultancy.com"
+      GMAIL_REDIRECT_URI: "https://scoutr.bopconsultancy.com/api/senders/gmail/callback"
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      # Social analytics. YouTube reuses the Gmail client, so its callback must also be an authorized redirect URI there.
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+      INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
+      INSTAGRAM_REDIRECT_URI: "https://scoutr.bopconsultancy.com/api/analytics/instagram/callback"
+      YOUTUBE_REDIRECT_URI: "https://scoutr.bopconsultancy.com/api/analytics/youtube/callback"
+      ANALYTICS_SYNC_INTERVAL: ${ANALYTICS_SYNC_INTERVAL:-24h}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      GOTENBERG_URL: ${GOTENBERG_URL:-http://gotenberg:3000}
+    restart: unless-stopped
+    depends_on:
+      - gotenberg
+    mem_limit: 512m
+    expose:
+      - "8090"
+    networks:
+      - scoutr_internal
+    labels:
+      - "traefik.enable=false"
+
+  # Proposal PDF renderer (Chromium). Internal only: the backend posts editor HTML to it.
+  gotenberg:
+    container_name: scoutr-gotenberg
+    image: gotenberg/gotenberg:8
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --chromium-disable-javascript
+      - --chromium-deny-list=^https?://.*,^file:(?!///tmp/).*
+    restart: unless-stopped
+    mem_limit: 1g
+    expose:
+      - "3000"
+    networks:
+      - scoutr_internal
+      - pdf_renderer      # shared with nimbus-server (http://scoutr-gotenberg:3000)
+    labels:
+      - "traefik.enable=false"
+
+  frontend:
+    container_name: scoutr-frontend
+    image: registry.digitalocean.com/bop/scoutr-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "80"
+    networks:
+      - scoutr_internal   # so nginx can reach backend:8090
+      - traefik_public    # so Traefik can reach this container
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      # ── HTTPS router ──────────────────────────────────────────────────────
+      - "traefik.http.routers.scoutr.rule=Host(`scoutr.bopconsultancy.com`)"
+      - "traefik.http.routers.scoutr.entrypoints=websecure"
+      - "traefik.http.routers.scoutr.tls.certresolver=defaultresolver"
+      - "traefik.http.services.scoutr.loadbalancer.server.port=80"
+      # ── HTTP router (redirect to HTTPS) ───────────────────────────────────
+      - "traefik.http.routers.scoutr-http.rule=Host(`scoutr.bopconsultancy.com`)"
+      - "traefik.http.routers.scoutr-http.entrypoints=web"
+      - "traefik.http.routers.scoutr-http.middlewares=scoutr-https-redirect"
+      - "traefik.http.middlewares.scoutr-https-redirect.redirectscheme.scheme=https"
+
+networks:
+  scoutr_internal:
+    driver: bridge
+  traefik_public:
+    external: true   # must already exist: docker network create traefik_public
+  pdf_renderer:
+    external: true   # must already exist: docker network create pdf_renderer
+
+volumes:
+  scoutr_pb_data:

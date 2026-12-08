@@ -1,0 +1,103 @@
+kind: pipeline
+type: digitalocean
+name: Build Scoutr
+
+token:
+  from_secret: DO_TOKEN
+
+server:
+  image: docker-20-04
+  size: s-2vcpu-4gb
+  region: nyc1
+
+steps:
+  - name: login
+    environment:
+      DO_USERNAME:
+        from_secret: DO_USERNAME
+      DO_API_TOKEN:
+        from_secret: DO_TOKEN
+    commands:
+      - "echo $DO_API_TOKEN | docker login registry.digitalocean.com --username $DO_USERNAME --password-stdin"
+
+  - name: build-backend
+    commands:
+      - cd backend
+      - |
+        TAG="${DRONE_TAG:-${DRONE_COMMIT_SHA:-latest}}"
+        docker build --platform linux/amd64 \
+          -t registry.digitalocean.com/bop/scoutr-backend:"$TAG" \
+          -t registry.digitalocean.com/bop/scoutr-backend:latest .
+    depends_on:
+      - login
+
+  - name: build-frontend
+    commands:
+      - cd frontend
+      - |
+        TAG="${DRONE_TAG:-${DRONE_COMMIT_SHA:-latest}}"
+        docker build --platform linux/amd64 \
+          -t registry.digitalocean.com/bop/scoutr-frontend:"$TAG" \
+          -t registry.digitalocean.com/bop/scoutr-frontend:latest .
+    depends_on:
+      - login
+
+  - name: push-backend
+    commands:
+      - |
+        TAG="${DRONE_TAG:-${DRONE_COMMIT_SHA:-latest}}"
+        docker push registry.digitalocean.com/bop/scoutr-backend:"$TAG"
+        docker push registry.digitalocean.com/bop/scoutr-backend:latest
+    depends_on:
+      - build-backend
+
+  - name: push-frontend
+    commands:
+      - |
+        TAG="${DRONE_TAG:-${DRONE_COMMIT_SHA:-latest}}"
+        docker push registry.digitalocean.com/bop/scoutr-frontend:"$TAG"
+        docker push registry.digitalocean.com/bop/scoutr-frontend:latest
+    depends_on:
+      - build-frontend
+
+  - name: send_failure
+    environment:
+      WEBHOOK:
+        from_secret: WEBHOOK
+    commands:
+      - |
+        if [ -n "$WEBHOOK" ]; then
+          curl -i -X POST -H 'Content-Type: application/json' -d "{\"text\": \"❌ PRODUCTION SCOUTR build failed: ${DRONE_TAG} on ${DRONE_COMMIT_BRANCH}\\n${DRONE_COMMIT_LINK}\"}" "$WEBHOOK"
+        else
+          echo "WEBHOOK not configured; skipping failure notification"
+        fi
+    when:
+      status:
+        - failure
+    depends_on:
+      - push-backend
+      - push-frontend
+
+  - name: send_success
+    environment:
+      WEBHOOK:
+        from_secret: WEBHOOK
+    commands:
+      - |
+        if [ -n "$WEBHOOK" ]; then
+          curl -i -X POST -H 'Content-Type: application/json' -d "{\"text\": \"✅ PRODUCTION SCOUTR build succeeded: ${DRONE_TAG} on ${DRONE_COMMIT_BRANCH}\\n${DRONE_COMMIT_LINK}\"}" "$WEBHOOK"
+        else
+          echo "WEBHOOK not configured; skipping success notification"
+        fi
+    when:
+      status:
+        - success
+    depends_on:
+      - push-backend
+      - push-frontend
+
+trigger:
+  event:
+    - push
+  branch:
+    - dev
