@@ -1,82 +1,111 @@
-import { useState, FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AuthFailure, authenticateUser } from '../api/auth'
+import { useState, type FormEvent } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { AlertCircle, ArrowRight } from 'lucide-react'
+import { authenticateUser } from '../api/auth'
+import { EMAIL_PATTERN } from '../api/contacts'
+import { Button, PasswordField, TextField } from '../components/ui'
+import { apiMessage } from '../lib/apiMessage'
 import { useAuthStore } from '../store/auth'
 
+type FromState = { from?: string | { pathname?: string; search?: string; hash?: string } } | null
+
+function redirectTarget(state: unknown): string {
+  const from = (state as FromState)?.from
+  const path = typeof from === 'string' ? from : from?.pathname ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}` : ''
+  return path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/login') ? path : '/overview'
+}
+
 export default function Login() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const signedIn = useAuthStore((state) => state.isAuthenticated())
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const navigate = useNavigate()
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
+  const [failure, setFailure] = useState('')
+  const [saving, setSaving] = useState(false)
+  const target = redirectTarget(location.state)
+
+  if (signedIn) return <Navigate to={target} replace />
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    setLoading(true)
-    setError('')
+    const next: typeof errors = {}
+    if (!email.trim()) next.email = 'Enter your email'
+    else if (!EMAIL_PATTERN.test(email.trim())) next.email = "That doesn't look like an email"
+    if (!password) next.password = 'Enter your password'
+    setErrors(next)
+    setFailure('')
+    if (next.email || next.password) return
+
+    setSaving(true)
     try {
       const { token, user } = await authenticateUser(email, password)
-      setAuth(token, user)
-      navigate('/dashboard')
-    } catch (requestError: unknown) {
-      setError(requestError instanceof AuthFailure ? requestError.message : 'Could not sign in. Please try again.')
-    } finally {
-      setLoading(false)
+      useAuthStore.getState().setAuth(token, user)
+      navigate(target, { replace: true })
+    } catch (error) {
+      setFailure(apiMessage(error, "Couldn't sign in. Try again."))
+      setSaving(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold tracking-tight">
-            Kon<span className="text-primary">e</span>x
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">Email campaigns &amp; lead management</p>
+    <div className="bg-background px-6">
+      <div className="mx-auto flex min-h-screen w-full max-w-sm flex-col pb-8 md:justify-center md:py-10">
+        <div aria-hidden="true" className="relative h-[300px] shrink-0 md:h-[260px]">
+          <span className="absolute left-[30px] top-[70px] h-16 w-16 rounded-full bg-accent shadow-blob md:top-10" />
+          <span className="absolute right-[26px] top-[52px] h-10 w-[92px] rounded-full bg-tone-mint shadow-blob md:top-6" />
+          <span className="absolute right-[54px] top-[190px] h-[38px] w-[38px] rotate-[18deg] rounded-[12px] bg-tone-butter-strong shadow-blob md:top-[170px]" />
+          <span className="absolute left-[50px] top-[210px] h-6 w-[46px] rounded-full bg-tone-sky shadow-blob md:top-[190px]" />
+          <span className="absolute left-1/2 top-[104px] flex h-[132px] w-[132px] -translate-x-1/2 items-center justify-center rounded-[42px] bg-primary font-display text-[68px] font-semibold text-primary-foreground shadow-blob md:top-[70px]">
+            K
+          </span>
         </div>
 
-        <div className="bg-card rounded-2xl shadow-sm border border-border p-8">
-          <h2 className="text-lg font-semibold mb-6">Sign in</h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Email</label>
-              <input
-                type="email"
-                required
-                autoFocus
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-                placeholder="you@company.com"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Password</label>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-              />
-            </div>
-            {error && (
-              <p className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
-                {error}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full button-primary rounded-lg py-2 text-sm font-medium transition-colors disabled:opacity-60"
-            >
-              {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+        <div className="mb-[26px] flex flex-col gap-2 text-center">
+          <h1 className="font-display text-[32px] font-semibold leading-tight">Konex</h1>
+          <p className="text-[15px] leading-relaxed text-muted-foreground">
+            Keeper of Network Email Execution. Sign in with your work email.
+          </p>
         </div>
+
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4 rounded-[32px] bg-secondary px-5 py-6 shadow-clay"
+        >
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="you@company.com"
+            autoFocus
+            value={email}
+            error={errors.email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <PasswordField
+            label="Password"
+            autoComplete="current-password"
+            value={password}
+            error={errors.password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {failure && (
+            <p role="alert" className="flex items-start gap-2 rounded-control bg-tone-rose px-3.5 py-3 text-sm font-bold text-tone-rose-ink shadow-tile">
+              <AlertCircle size={18} strokeWidth={2.2} aria-hidden="true" className="mt-px shrink-0" />
+              {failure}
+            </p>
+          )}
+          <Button type="submit" size="lg" block iconRight={saving ? undefined : ArrowRight} disabled={saving} className="mt-1.5">
+            {saving ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </form>
+
+        <p className="mt-auto pt-8 text-center text-sm leading-relaxed text-muted-foreground md:mt-8 md:pt-0">
+          No account yet? Ask someone on your team to add you.
+        </p>
       </div>
     </div>
   )

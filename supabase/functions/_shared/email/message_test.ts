@@ -1,5 +1,15 @@
-import { assertEquals, assertStringIncludes } from '@std/assert'
-import { buildEmailBlastMessage, emailSafeFormat } from '../gmail.ts'
+import { assert, assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { buildEmailBlastMessage, emailSafeFormat, GmailTokenError, refreshGmailAccessToken } from '../gmail.ts'
+
+function decode(raw: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))
+}
+
+function decodedBodies(message: string): string {
+  return [...message.matchAll(/base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)/g)]
+    .map(([, body]) => new TextDecoder().decode(Uint8Array.from(atob(body.replace(/\r\n/g, '')), (c) => c.charCodeAt(0))))
+    .join('\n')
+}
 
 Deno.test('emailSafeFormat is case-insensitive and leaves unknown tokens', () => {
   assertEquals(emailSafeFormat('Hello { NAME }, {company} {unknown}', { name: 'Ada', Company: 'Acme' }), 'Hello Ada, Acme {unknown}')
@@ -14,14 +24,55 @@ Deno.test('buildEmailBlastMessage includes formatted multipart content', () => {
     'Konex',
     'team@example.com',
   )
-  const decoded = new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))
+  const decoded = decode(raw)
   for (const expected of [
     'To: Ada <ada@example.com>',
     'From: Konex <team@example.com>',
+    'Subject: Hello Ada',
     'multipart/alternative',
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Type: text/html; charset=UTF-8',
   ]) {
     assertStringIncludes(decoded, expected)
   }
+})
+
+Deno.test('buildEmailBlastMessage can address a test copy to someone else', () => {
+  const raw = buildEmailBlastMessage(
+    { name: 'Ada', email: 'ada@example.com', phone: '', company: 'Acme' },
+    'Hello {name}',
+    '<p>{email} at {company}</p>',
+    '',
+    'Konex',
+    'team@example.com',
+    { name: 'Grace', email: 'grace@example.com' },
+  )
+  const decoded = decode(raw)
+  assertStringIncludes(decoded, 'To: Grace <grace@example.com>')
+  assertStringIncludes(decoded, 'Subject: Hello Ada')
+  assertStringIncludes(decodedBodies(decoded), '<p>ada@example.com at Acme</p>')
+})
+
+async function withTokenResponse(status: number, body: unknown, run: () => Promise<void>) {
+  const original = globalThis.fetch
+  globalThis.fetch = () => Promise.resolve(new Response(JSON.stringify(body), { status }))
+  try {
+    await run()
+  } finally {
+    globalThis.fetch = original
+  }
+}
+
+Deno.test('refreshGmailAccessToken flags revoked or expired grants for reconnection', async () => {
+  await withTokenResponse(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, async () => {
+    const err = await assertRejects(() => refreshGmailAccessToken('id', 'secret', 'refresh'), GmailTokenError)
+    assertEquals([err.code, err.status, err.needsReconnect], ['invalid_grant', 400, true])
+  })
+  await withTokenResponse(401, { error: 'invalid_client' }, async () => {
+    const err = await assertRejects(() => refreshGmailAccessToken('id', 'secret', 'refresh'), GmailTokenError)
+    assertEquals(err.needsReconnect, false)
+  })
+  await withTokenResponse(200, { access_token: 'access' }, async () => {
+    assert((await refreshGmailAccessToken('id', 'secret', 'refresh')) === 'access')
+  })
 })

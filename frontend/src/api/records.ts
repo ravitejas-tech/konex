@@ -24,27 +24,12 @@ export interface ListOptions {
 }
 
 const NULLABLE_COLUMNS: Record<string, string[]> = {
-  ai_skills: ['published_at'],
-  analytics_connections: ['token_expires_at', 'last_synced_at'],
-  analytics_posts: ['insights_synced_at', 'synced_at'],
-  brand_knowledge: ['campaign', 'email_template'],
-  calendar_entries: ['campaign'],
-  deal_activities: ['deal'],
-  deal_tasks: ['deal'],
-  deals: ['lead'],
   email_blast_leads: ['campaign', 'lead'],
   email_blasts: ['sender_account'],
-  lead_list_members: ['list', 'lead'],
-  lead_messages: ['sent_at'],
-  lead_vpi_answers: ['lead', 'question', 'option'],
-  lead_vpi_scores: ['lead'],
-  proposal_activities: ['proposal'],
-  proposal_versions: ['proposal'],
-  proposals: ['lead', 'deal', 'sender_account', 'template'],
-  social_posts: ['campaign', 'scheduled_at', 'approved_at', 'published_at'],
-  visual_generations: ['post'],
-  vpi_options: ['question'],
-  vpi_questions: ['category'],
+}
+
+const UNIQUE_FIELDS: Record<string, string> = {
+  idx_leads_email: 'email',
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -63,7 +48,9 @@ export class RecordError extends Error {
 function recordError(error: PostgrestError, status: number, action: string): RecordError {
   switch (error.code) {
     case '23505': {
-      const field = /Key \(([^)]+)\)=/.exec(error.details ?? '')?.[1]?.replace(/^lower\(|\)$/g, '')
+      const constraint = /unique constraint "([^"]+)"/.exec(error.message ?? '')?.[1] ?? ''
+      const field = /Key \((.+?)\)=\(/.exec(error.details ?? '')?.[1]?.replace(/::\w+/g, '').replace(/^lower\(|[()]/g, '')
+        ?? UNIQUE_FIELDS[constraint]
       const data = field ? { [field]: { code: 'validation_not_unique', message: 'Value must be unique.' } } : {}
       return new RecordError(400, `Failed to ${action} record.`, data)
     }
@@ -162,6 +149,15 @@ export async function createRecord<T>(table: string, body: Record<string, unknow
   const { data, error, status } = await supabase.from(table).insert(normalizeBody(table, body)).select(select).single()
   if (error) throw recordError(error, status, 'create')
   return data as T
+}
+
+export async function createRecords(table: string, bodies: Record<string, unknown>[]): Promise<number> {
+  if (bodies.length === 0) return 0
+  const { error, status, count } = await supabase
+    .from(table)
+    .insert(bodies.map((body) => normalizeBody(table, body)), { count: 'exact' })
+  if (error) throw recordError(error, status, 'create')
+  return count ?? bodies.length
 }
 
 export async function updateRecord<T>(

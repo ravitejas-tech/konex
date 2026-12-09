@@ -1,726 +1,419 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  AlignLeft,
   AlignCenter,
+  AlignLeft,
   AlignRight,
+  Bold,
+  Eraser,
+  FileText,
+  Heading1,
+  Heading2,
+  Italic,
+  Link2,
   List,
   ListOrdered,
-  Code,
-  Tag,
-  Square,
-  ChevronDown,
-  Eye,
-  FileText,
-  Undo,
-  Eraser,
-} from "lucide-react";
-import toast from "react-hot-toast";
-import CtaButtonModal from "./CtaButtonModal";
-import EmailEditorHelpBox from "./EmailEditorHelpBox";
-import { useAuthStore } from "../store/auth";
+  MousePointerClick,
+  Pilcrow,
+  Strikethrough,
+  Underline,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react'
+import clsx from 'clsx'
+import { Button, Segmented, Sheet, TextField } from './ui'
+import CtaButtonModal from './CtaButtonModal'
+import EmailEditorHelpBox from './EmailEditorHelpBox'
+import { personalise } from '../api/templates'
+import { useAuthStore } from '../store/auth'
 
 interface EmailEditorProps {
-  value: string;
-  onChange: (val: string) => void;
-  subject?: string;
-  placeholder?: string;
+  value: string
+  onChange: (val: string) => void
+  subject?: string
+  placeholder?: string
 }
 
-const previewHtml = (html: string, sender: { name: string; email: string }) => {
-  if (!html) return "";
-  return html
-    .replace(/\{\s*name\s*\}/gi, "John Doe")
-    .replace(/\{\s*email\s*\}/gi, "john.doe@example.com")
-    .replace(/\{\s*company\s*\}/gi, "Acme Industries")
-    .replace(/\{\s*title\s*\}/gi, "VP of Growth")
-    .replace(/\{\s*city\s*\}/gi, "San Francisco")
-    .replace(/\{\s*state\s*\}/gi, "California")
-    .replace(/\{\s*country\s*\}/gi, "United States")
-    .replace(/\{\s*industry\s*\}/gi, "Software & Tech")
-    .replace(/\{\s*website\s*\}/gi, "www.acme-corp.com")
-    .replace(/\{\s*category\s*\}/gi, "B2B Enterprise")
-    .replace(/\{\s*sender_name\s*\}/gi, sender.name)
-    .replace(/\{\s*sender_email\s*\}/gi, sender.email);
-};
+type Tab = 'visual' | 'html' | 'preview'
 
-export default function EmailEditor({
-  value,
-  onChange,
-  subject = "",
-  placeholder = "Design your beautiful email template visually…",
-}: EmailEditorProps) {
-  const user = useAuthStore((state) => state.user);
-  const sender = { name: user?.name || user?.username || "", email: user?.email || "" };
-  const [activeTab, setActiveTab] = useState<"visual" | "html" | "preview">(
-    "preview",
-  );
-  const editableRef = useRef<HTMLDivElement>(null);
-  const isInternalChangeRef = useRef(false);
+interface Tool {
+  label: string
+  icon: LucideIcon
+  run: () => void
+}
 
-  // CTA Button modal state
-  const [showCtaModal, setShowCtaModal] = useState(false);
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'visual', label: 'Write' },
+  { value: 'html', label: 'HTML' },
+  { value: 'preview', label: 'Preview' },
+]
 
-  // 1. Reset flag and initialize innerHTML on tab switch to visual
-  useEffect(() => {
-    if (activeTab === "visual" && editableRef.current) {
-      isInternalChangeRef.current = false;
-      editableRef.current.innerHTML = value || "<p><br></p>";
+const EMPTY_BODY = '<p><br></p>'
+
+const SAMPLE_CONTACT = {
+  name: 'Maya Fernandes',
+  company: 'Northwind Retail',
+  email: 'maya@northwind.example',
+  phone: '+91 98200 41275',
+}
+
+const CONTENT_STYLES = [
+  '[&_a]:text-primary [&_a]:underline',
+  '[&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-extrabold',
+  '[&_h2]:mb-1.5 [&_h2]:text-xl [&_h2]:font-extrabold',
+  '[&_p]:mb-3 [&_li]:mb-1',
+  '[&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6',
+].join(' ')
+
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch)
+}
+
+function normaliseUrl(url: string): string {
+  return /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url.replace(/^\/+/, '')}`
+}
+
+function previewDocument(html: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:20px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1E2A3B;background:#FFFFFF;overflow-wrap:break-word}
+p{margin:0 0 1em}ul,ol{margin:0 0 1em;padding-left:24px}li{margin-bottom:4px}a{color:#13796F}img{max-width:100%;height:auto}
+</style></head><body>${html}</body></html>`
+}
+
+function ToolButton({ tool }: { tool: Tool }) {
+  const Icon = tool.icon
+  return (
+    <button
+      type="button"
+      aria-label={tool.label}
+      title={tool.label}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={tool.run}
+      className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[12px] bg-card text-foreground shadow-clay-sm transition hover:bg-secondary active:translate-y-px focus-ring"
+    >
+      <Icon size={17} strokeWidth={2.2} aria-hidden="true" />
+    </button>
+  )
+}
+
+function PreviewLine({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 gap-2">
+      <dt className="w-[60px] shrink-0 font-bold text-muted-foreground">{term}</dt>
+      <dd className="min-w-0 truncate font-semibold">{children}</dd>
+    </div>
+  )
+}
+
+function LinkSheet({
+  selectedText, onClose, onInsert,
+}: { selectedText: string; onClose: () => void; onInsert: (text: string, url: string) => void }) {
+  const formId = useId()
+  const [text, setText] = useState(selectedText)
+  const [url, setUrl] = useState('')
+  const [error, setError] = useState('')
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!url.trim() || /^https?:\/\/$/i.test(url.trim())) {
+      setError('Enter the address to link to')
+      return
     }
-  }, [activeTab]);
+    onInsert(text.trim(), url.trim())
+  }
 
-  // 2. Keep the editable area in sync with the value prop safely during active visual editing
+  return createPortal(
+    <Sheet
+      open
+      onClose={onClose}
+      title="Add a link"
+      footer={
+        <>
+          <Button variant="secondary" block onClick={onClose}>Cancel</Button>
+          <Button type="submit" form={formId} block>Add link</Button>
+        </>
+      }
+    >
+      <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
+        <TextField
+          label="Text"
+          optional
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Our pricing"
+          hint="Leave empty to show the link itself."
+          autoComplete="off"
+        />
+        <TextField
+          label="Link"
+          type="url"
+          inputMode="url"
+          value={url}
+          onChange={(event) => {
+            setUrl(event.target.value)
+            setError('')
+          }}
+          placeholder="https://"
+          error={error}
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </form>
+    </Sheet>,
+    document.body,
+  )
+}
+
+export default function EmailEditor({ value, onChange, subject = '', placeholder = 'Write your message…' }: EmailEditorProps) {
+  const user = useAuthStore((state) => state.user)
+  const [tab, setTab] = useState<Tab>('visual')
+  const [dialog, setDialog] = useState<'cta' | 'link' | null>(null)
+  const [linkText, setLinkText] = useState('')
+  const editableRef = useRef<HTMLDivElement>(null)
+  const htmlRef = useRef<HTMLTextAreaElement>(null)
+  const savedRange = useRef<Range | null>(null)
+
   useEffect(() => {
-    if (activeTab === "visual" && editableRef.current) {
-      if (isInternalChangeRef.current) {
-        isInternalChangeRef.current = false;
-        return;
-      }
-      if (editableRef.current.innerHTML !== value) {
-        editableRef.current.innerHTML = value || "<p><br></p>";
-      }
+    const remember = () => {
+      const editor = editableRef.current
+      const selection = window.getSelection()
+      if (!editor || !selection?.rangeCount) return
+      const range = selection.getRangeAt(0)
+      if (editor.contains(range.commonAncestorContainer)) savedRange.current = range.cloneRange()
     }
-  }, [value]);
+    document.addEventListener('selectionchange', remember)
+    return () => document.removeEventListener('selectionchange', remember)
+  }, [])
+
+  useEffect(() => {
+    const editor = editableRef.current
+    if (tab !== 'visual' || !editor) return
+    document.execCommand('defaultParagraphSeparator', false, 'p')
+    editor.innerHTML = value || EMPTY_BODY
+  }, [tab])
+
+  useEffect(() => {
+    const editor = editableRef.current
+    if (tab !== 'visual' || !editor || editor.innerHTML === value) return
+    if (!value && document.activeElement === editor) return
+    editor.innerHTML = value || EMPTY_BODY
+  }, [value])
 
   const handleInput = () => {
-    if (editableRef.current) {
-      isInternalChangeRef.current = true;
-      onChange(editableRef.current.innerHTML);
-    }
-  };
+    const editor = editableRef.current
+    if (!editor) return
+    const blank = !editor.textContent?.trim() && !editor.querySelector('img, a, hr')
+    onChange(blank ? '' : editor.innerHTML)
+  }
 
-  // Formatting helpers using native execCommand
-  const format = (command: string, arg: string = "") => {
-    isInternalChangeRef.current = true;
-    document.execCommand(command, false, arg);
-    handleInput();
-    if (editableRef.current) {
-      editableRef.current.focus();
+  const focusEditor = () => {
+    const editor = editableRef.current
+    const selection = window.getSelection()
+    if (!editor || !selection) return
+    const current = selection.rangeCount ? selection.getRangeAt(0) : null
+    let range = current && editor.contains(current.commonAncestorContainer) ? current.cloneRange() : savedRange.current
+    if (!range || !editor.contains(range.commonAncestorContainer)) {
+      range = document.createRange()
+      range.selectNodeContents(editor.lastElementChild ?? editor)
+      range.collapse(false)
     }
-  };
+    editor.focus()
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
 
-  // Robust formatting reset (clear all inline styling and reset element blocks back to paragraph)
+  const format = (command: string, arg?: string) => {
+    focusEditor()
+    document.execCommand(command, false, arg)
+    handleInput()
+  }
+
   const clearFormatting = () => {
-    isInternalChangeRef.current = true;
-    document.execCommand("removeFormat", false);
-    document.execCommand("formatBlock", false, "<p>");
-    document.execCommand("styleWithCSS", false, "false");
-    handleInput();
-    if (editableRef.current) {
-      editableRef.current.focus();
+    focusEditor()
+    document.execCommand('removeFormat', false)
+    document.execCommand('formatBlock', false, '<p>')
+    handleInput()
+  }
+
+  const insertIntoHtml = (snippet: string) => {
+    const area = htmlRef.current
+    if (!area) return
+    const start = area.selectionStart
+    const end = area.selectionEnd
+    onChange(area.value.slice(0, start) + snippet + area.value.slice(end))
+    const caret = start + snippet.length
+    requestAnimationFrame(() => {
+      area.focus()
+      area.setSelectionRange(caret, caret)
+    })
+  }
+
+  const insert = (command: 'insertText' | 'insertHTML', content: string) => {
+    if (tab === 'html') {
+      insertIntoHtml(content)
+      return
     }
-  };
+    if (tab !== 'visual') return
+    focusEditor()
+    document.execCommand(command, false, content)
+    handleInput()
+  }
 
-  // Insert a placeholder at the current cursor position
-  const insertPlaceholder = (tag: string) => {
-    if (activeTab === "html") {
-      const textarea = document.getElementById(
-        "html-textarea",
-      ) as HTMLTextAreaElement;
-      if (textarea) {
-        const start = textarea.selectionStart;
-        const end = textarea.selectionEnd;
-        const text = textarea.value;
-        const newText = text.substring(0, start) + tag + text.substring(end);
-        onChange(newText);
-        setTimeout(() => {
-          textarea.focus();
-          textarea.selectionStart = textarea.selectionEnd = start + tag.length;
-        }, 10);
-      }
-      return;
+  const openLink = () => {
+    const area = htmlRef.current
+    if (tab === 'html' && area) setLinkText(area.value.slice(area.selectionStart, area.selectionEnd))
+    else setLinkText(savedRange.current?.toString() ?? '')
+    setDialog('link')
+  }
+
+  const insertLink = (text: string, rawUrl: string) => {
+    const url = normaliseUrl(rawUrl)
+    setDialog(null)
+    if (tab === 'visual' && linkText && text === linkText.trim()) {
+      format('createLink', url)
+      return
     }
+    insert('insertHTML', `<a href="${escapeHtml(url)}">${escapeHtml(text || url)}</a>`)
+  }
 
-    if (activeTab !== "visual") {
-      toast.error("Switch to Visual or HTML Editor mode first");
-      return;
-    }
+  const insertCta = (label: string, rawUrl: string, background: string, color: string) => {
+    const url = normaliseUrl(rawUrl)
+    const button = `<a href="${escapeHtml(url)}" target="_blank" style="display:inline-block;background-color:${background};color:${color};padding:12px 22px;font-weight:bold;text-decoration:none;border-radius:10px">${escapeHtml(label)}</a>`
+    setDialog(null)
+    insert('insertHTML', tab === 'html' ? `\n<p>${button}</p>\n` : `<p>${button}</p><p><br></p>`)
+  }
 
-    const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) {
-      toast.error("Place your cursor in the editor area first");
-      return;
-    }
+  const linkTools: Tool[] = [
+    { label: 'Link', icon: Link2, run: openLink },
+    { label: 'Add button', icon: MousePointerClick, run: () => setDialog('cta') },
+  ]
 
-    const range = selection.getRangeAt(0);
-    let container = range.commonAncestorContainer;
-    if (container.nodeType === 3)
-      container = container.parentNode as HTMLElement;
+  const visualTools: Tool[][] = [
+    [
+      { label: 'Bold', icon: Bold, run: () => format('bold') },
+      { label: 'Italic', icon: Italic, run: () => format('italic') },
+      linkTools[0],
+      { label: 'Bulleted list', icon: List, run: () => format('insertUnorderedList') },
+      { label: 'Numbered list', icon: ListOrdered, run: () => format('insertOrderedList') },
+    ],
+    [
+      { label: 'Underline', icon: Underline, run: () => format('underline') },
+      { label: 'Strikethrough', icon: Strikethrough, run: () => format('strikeThrough') },
+      { label: 'Heading', icon: Heading1, run: () => format('formatBlock', '<h1>') },
+      { label: 'Subheading', icon: Heading2, run: () => format('formatBlock', '<h2>') },
+      { label: 'Paragraph', icon: Pilcrow, run: () => format('formatBlock', '<p>') },
+    ],
+    [
+      { label: 'Align left', icon: AlignLeft, run: () => format('justifyLeft') },
+      { label: 'Align center', icon: AlignCenter, run: () => format('justifyCenter') },
+      { label: 'Align right', icon: AlignRight, run: () => format('justifyRight') },
+    ],
+    [
+      linkTools[1],
+      { label: 'Undo', icon: Undo2, run: () => format('undo') },
+      { label: 'Clear formatting', icon: Eraser, run: clearFormatting },
+    ],
+  ]
 
-    const editor = editableRef.current;
-    if (editor && !editor.contains(container)) {
-      toast.error("Place your cursor inside the text area first");
-      return;
-    }
+  const toolGroups = tab === 'html' ? [linkTools] : visualTools
 
-    range.deleteContents();
-    const textNode = document.createTextNode(tag);
-    range.insertNode(textNode);
-
-    range.setStartAfter(textNode);
-    range.setEndAfter(textNode);
-    selection.removeAllRanges();
-    selection.addRange(range);
-
-    handleInput();
-    editor?.focus();
-  };
-
-  // Insert call-to-action button
-  const handleInsertCta = (label: string, url: string, bg: string, text: string) => {
-    if (!label || !url) {
-      toast.error("Please enter button text and link URL");
-      return;
-    }
-
-    const buttonHtml = `
-      <a href="${url}" target="_blank" style="display: inline-block; background-color: ${bg}; color: ${text}; padding: 10px 22px; font-family: Oxanium, sans-serif; font-weight: bold; text-decoration: none; border-radius: 6px; margin: 12px 0; text-align: center; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-        ${label}
-      </a>
-    `;
-
-    if (activeTab === "html") {
-      const textarea = document.getElementById(
-        "html-textarea",
-      ) as HTMLTextAreaElement;
-      if (textarea) {
-        const start = textarea.selectionStart;
-        const end = textarea.selectionEnd;
-        const textVal = textarea.value;
-        const newText =
-          textVal.substring(0, start) + buttonHtml + textVal.substring(end);
-        onChange(newText);
-      }
-      setShowCtaModal(false);
-      return;
-    }
-
-    if (activeTab !== "visual") {
-      toast.error("Switch to Visual or HTML Editor mode first");
-      return;
-    }
-
-    const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) {
-      toast.error("Place your cursor inside the text area first");
-      return;
-    }
-
-    const range = selection.getRangeAt(0);
-    let container = range.commonAncestorContainer;
-    if (container.nodeType === 3)
-      container = container.parentNode as HTMLElement;
-
-    const editor = editableRef.current;
-    if (editor && !editor.contains(container)) {
-      toast.error("Place your cursor inside the text area first");
-      return;
-    }
-
-    range.deleteContents();
-    const wrapper = document.createElement("div");
-    wrapper.innerHTML = buttonHtml.trim();
-    const node = wrapper.firstChild;
-
-    if (node) {
-      range.insertNode(node);
-      const brNode = document.createElement("p");
-      brNode.innerHTML = "<br>";
-      node.parentNode?.insertBefore(brNode, node.nextSibling);
-
-      range.setStartAfter(node);
-      range.setEndAfter(node);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-
-    handleInput();
-    setShowCtaModal(false);
-    editor?.focus();
-  };
-
-  const standardPlaceholders = [
-    { label: "Recipient Name", tag: "{name}" },
-    { label: "Recipient Email", tag: "{email}" },
-    { label: "Company Name", tag: "{company}" },
-    { label: "Job Title", tag: "{title}" },
-    { label: "City", tag: "{city}" },
-    { label: "Industry", tag: "{industry}" },
-    { label: "Sender Name", tag: "{sender_name}" },
-    { label: "Sender Email", tag: "{sender_email}" },
-  ];
+  const sample: Record<string, string> = {
+    ...SAMPLE_CONTACT,
+    sender_name: user?.name || user?.username || 'You',
+    sender_email: user?.email || 'you@example.com',
+  }
+  const sampleHtml = Object.fromEntries(Object.entries(sample).map(([key, text]) => [key, escapeHtml(text)]))
 
   return (
-    <div className="flex flex-col h-full bg-card rounded-xl border border-border overflow-hidden">
-      {/* Dynamic List Bullet Style Fix for Visual Editor */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        .email-editor-content ul {
-          list-style-type: disc !important;
-          list-style-position: inside !important;
-          margin-left: 1.5rem !important;
-          padding-left: 0.5rem !important;
-          margin-top: 8px !important;
-          margin-bottom: 8px !important;
-          display: block !important;
-        }
-        .email-editor-content ol {
-          list-style-type: decimal !important;
-          list-style-position: inside !important;
-          margin-left: 1.5rem !important;
-          padding-left: 0.5rem !important;
-          margin-top: 8px !important;
-          margin-bottom: 8px !important;
-          display: block !important;
-        }
-        .email-editor-content li {
-          display: list-item !important;
-          list-style-type: inherit !important;
-          list-style-position: inherit !important;
-          margin-bottom: 4px !important;
-        }
-        .email-editor-content h1 {
-          font-size: 1.75rem !important;
-          font-weight: bold !important;
-          margin-top: 14px !important;
-          margin-bottom: 8px !important;
-        }
-        .email-editor-content h2 {
-          font-size: 1.35rem !important;
-          font-weight: bold !important;
-          margin-top: 12px !important;
-          margin-bottom: 6px !important;
-        }
-        .email-editor-content p {
-          margin-top: 0 !important;
-          margin-bottom: 12px !important;
-        }
-      `,
-        }}
-      />
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <Segmented options={TABS} value={tab} onChange={setTab} label="Message view" className="shrink-0" />
 
-      {/* Editor Sub-Header Tabs */}
-      <div className="bg-muted px-4 py-2 border-b border-border flex items-center justify-between shrink-0">
-        <div className="flex gap-1.5 p-0.5 bg-background rounded-lg border border-border/40">
-          <button
-            type="button"
-            onClick={() => setActiveTab("preview")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-              activeTab === "preview"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Eye
-              size={12}
-              className={activeTab === "preview" ? "text-primary" : ""}
+      {tab === 'preview' ? (
+        <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-tile bg-card shadow-clay-sm">
+          <dl className="flex shrink-0 flex-col gap-1 border-b-2 border-muted px-4 py-3 text-[13px]">
+            <PreviewLine term="Subject">
+              {subject.trim() ? personalise(subject, sample) : <span className="text-muted-foreground">No subject yet</span>}
+            </PreviewLine>
+            <PreviewLine term="From">{sample.sender_name} &lt;{sample.sender_email}&gt;</PreviewLine>
+            <PreviewLine term="To">{sample.name} &lt;{sample.email}&gt;</PreviewLine>
+          </dl>
+          {value ? (
+            <iframe
+              title="Email preview"
+              sandbox=""
+              srcDoc={previewDocument(personalise(value, sampleHtml))}
+              className="min-h-0 w-full flex-1 border-0 bg-card"
             />
-            <span>Live Preview</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("html")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-              activeTab === "html"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Code
-              size={12}
-              className={activeTab === "html" ? "text-primary" : ""}
-            />
-            <span>HTML Editor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("visual")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-              activeTab === "visual"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <FileText
-              size={12}
-              className={activeTab === "visual" ? "text-primary" : ""}
-            />
-            <span>Visual Editor</span>
-          </button>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+              <FileText size={28} strokeWidth={2.2} className="text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm font-extrabold">Nothing to preview yet</p>
+              <p className="text-[13px] text-muted-foreground">Write your message, then come back here.</p>
+            </div>
+          )}
         </div>
-
-        {/* Mode-specific tag inserts indicator */}
-        {(activeTab === "visual" || activeTab === "html") && (
-          <div className="flex items-center gap-2">
-            {/* Insert Tag Dropdown */}
-            <div className="relative group">
-              <button
-                type="button"
-                className="flex items-center gap-1 text-[11px] font-semibold border border-border bg-background px-2.5 py-1 rounded hover:bg-muted text-foreground transition-colors"
-              >
-                <Tag size={11} className="text-primary" />
-                <span>Insert tag</span>
-                <ChevronDown size={10} />
-              </button>
-              <div className="absolute right-0 mt-1 z-30 hidden group-focus-within:block group-hover:block bg-card border border-border shadow-lg rounded-md py-1 min-w-[160px] max-h-48 overflow-y-auto">
-                {standardPlaceholders.map((p) => (
-                  <button
-                    key={p.tag}
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      insertPlaceholder(p.tag);
-                    }}
-                    className="w-full text-left px-3 py-1.5 text-[11px] hover:bg-muted text-foreground transition-colors"
-                  >
-                    <span className="font-medium">{p.label}</span>{" "}
-                    <code className="text-primary float-right font-mono text-[10px]">
-                      &#123;{p.tag.slice(1, -1)}&#125;
-                    </code>
-                  </button>
-                ))}
-              </div>
+      ) : (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-tile bg-muted p-2.5 shadow-well focus-within:ring-2 focus-within:ring-primary">
+            <div
+              role="toolbar"
+              aria-label="Formatting"
+              className="-mx-1 flex shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-2 pt-1 [scrollbar-width:none] md:flex-wrap md:overflow-visible"
+            >
+              {toolGroups.map((group, index) => (
+                <div key={index} className="flex shrink-0 items-center gap-1.5">
+                  {index > 0 && <span aria-hidden="true" className="mx-0.5 h-6 w-0.5 shrink-0 rounded-full bg-border" />}
+                  {group.map((tool) => (
+                    <ToolButton key={tool.label} tool={tool} />
+                  ))}
+                </div>
+              ))}
             </div>
 
-            {/* CTA Button */}
-            <button
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                setShowCtaModal(true);
-              }}
-              className="flex items-center gap-1 text-[11px] font-semibold border border-border bg-background px-2.5 py-1 rounded hover:bg-muted text-foreground transition-colors"
-            >
-              <Square size={11} className="text-primary fill-primary/10" />
-              <span>Add CTA Button</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Formatting Toolbar - Only visible in Visual Editor mode */}
-      {activeTab === "visual" && (
-        <div className="bg-muted/40 px-4 py-2 border-b border-border flex flex-wrap items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("bold");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <Bold size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Bold (Ctrl+B)
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("italic");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <Italic size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Italic (Ctrl+I)
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("underline");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <Underline size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Underline (Ctrl+U)
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("strikeThrough");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <Strikethrough size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Strikethrough
-            </span>
-          </button>
-
-          <div className="w-[1px] h-4 bg-border mx-1.5" />
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("formatBlock", "<h1>");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded font-bold text-xs transition-colors"
-          >
-            H1
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Heading 1
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("formatBlock", "<h2>");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded font-semibold text-xs transition-colors"
-          >
-            H2
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Heading 2
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("formatBlock", "<p>");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded text-xs transition-colors"
-          >
-            Paragraph
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Normal Paragraph
-            </span>
-          </button>
-
-          <div className="w-[1px] h-4 bg-border mx-1.5" />
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("insertUnorderedList");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <List size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Bullet List (Points)
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("insertOrderedList");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <ListOrdered size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Numbered List
-            </span>
-          </button>
-
-          <div className="w-[1px] h-4 bg-border mx-1.5" />
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("justifyLeft");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <AlignLeft size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Align Left
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("justifyCenter");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <AlignCenter size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Align Center
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("justifyRight");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <AlignRight size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Align Right
-            </span>
-          </button>
-
-          <div className="w-[1px] h-4 bg-border mx-1.5" />
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              format("undo");
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <Undo size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Undo Last Action (Ctrl+Z)
-            </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              clearFormatting();
-            }}
-            className="relative group p-1.5 hover:bg-background text-muted-foreground hover:text-foreground rounded transition-colors"
-          >
-            <Eraser size={14} />
-            <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-card-foreground bg-card border border-border rounded shadow-lg opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 whitespace-nowrap z-50">
-              Clear Selection Formatting (Reset highlight to normal paragraph)
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* Editor Content Area */}
-      <div className="flex-1 min-h-0 relative overflow-hidden bg-background text-foreground flex flex-col">
-        {activeTab === "visual" && (
-          <div className="flex-1 relative overflow-hidden flex flex-col">
-            <div
-              ref={editableRef}
-              contentEditable
-              onInput={handleInput}
-              onBlur={handleInput}
-              className="flex-1 p-6 overflow-y-auto outline-none max-w-none text-foreground bg-background email-editor-content"
-              style={{
-                fontFamily:
-                  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-                lineHeight: "1.6",
-              }}
-            />
-            {!value && (
-              <div className="absolute top-6 left-6 text-sm text-muted-foreground/60 pointer-events-none select-none">
-                {placeholder}
+            {tab === 'visual' ? (
+              <div className="relative flex min-h-[160px] flex-1 flex-col">
+                <div
+                  ref={editableRef}
+                  contentEditable
+                  role="textbox"
+                  aria-multiline="true"
+                  aria-label="Message"
+                  aria-placeholder={placeholder}
+                  onInput={handleInput}
+                  className={clsx(
+                    'min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5 text-[15px] font-normal leading-relaxed text-foreground outline-none',
+                    CONTENT_STYLES,
+                  )}
+                />
+                {!value && (
+                  <span aria-hidden="true" className="pointer-events-none absolute left-1.5 top-0 text-[15px] leading-relaxed text-muted-foreground">
+                    {placeholder}
+                  </span>
+                )}
               </div>
+            ) : (
+              <textarea
+                ref={htmlRef}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                aria-label="Message HTML"
+                placeholder="<p>Hi {name},</p>"
+                spellCheck={false}
+                autoCapitalize="none"
+                className="min-h-[160px] w-full flex-1 resize-none bg-transparent px-1.5 py-1 font-mono text-[13px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+              />
             )}
           </div>
-        )}
 
-        {activeTab === "html" && (
-          <textarea
-            id="html-textarea"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder="Write or paste your custom HTML code here…"
-            className="flex-1 p-6 font-mono text-xs text-foreground bg-background border-none outline-none resize-none overflow-y-auto"
-            style={{
-              backgroundColor: "var(--background)",
-              color: "var(--foreground)",
-            }}
-          />
-        )}
-
-        {activeTab === "preview" && (
-          <div className="flex-1 flex flex-col overflow-hidden bg-muted/20">
-            {/* Email Header Mockup */}
-            <div className="px-5 py-3 border-b border-border bg-muted/40 text-xs space-y-1.5 shrink-0 select-none">
-              <div className="flex items-center gap-1 text-muted-foreground font-semibold">
-                Subject:{" "}
-                <span className="text-foreground font-normal">
-                  {previewHtml(subject, sender) || "(No Subject)"}
-                </span>
-              </div>
-              <div className="flex items-center gap-1 text-muted-foreground font-semibold">
-                From:{" "}
-                <span className="text-foreground font-normal">
-                  Konex campaigns &lt;campaigns@example.com&gt;
-                </span>
-              </div>
-              <div className="flex items-center gap-1 text-muted-foreground font-semibold">
-                To:{" "}
-                <span className="text-foreground font-normal">
-                  John Doe &lt;john.doe@example.com&gt; (VP of Growth @ Acme
-                  Industries)
-                </span>
-              </div>
-            </div>
-
-            {/* Email Body Mockup */}
-            <div className="flex-1 bg-white relative">
-              {value ? (
-                <iframe
-                  srcDoc={`
-                    <html>
-                      <head>
-                        <style>
-                          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #4A3B33; line-height: 1.5; padding: 24px; margin: 0; background-color: #ffffff; }
-                          p { margin-top: 0; margin-bottom: 1em; }
-                          strong { color: #B45309; }
-                          ul { list-style-type: disc !important; margin-left: 20px !important; padding-left: 10px !important; }
-                          ol { list-style-type: decimal !important; margin-left: 20px !important; padding-left: 10px !important; }
-                          li { display: list-item !important; margin-bottom: 4px !important; }
-                        </style>
-                      </head>
-                      <body>
-                        ${previewHtml(value, sender)}
-                      </body>
-                    </html>
-                  `}
-                  className="w-full h-full border-none bg-white"
-                  sandbox="allow-same-origin allow-scripts"
-                  title="Mockup email live preview"
-                />
-              ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground text-center p-6 bg-white select-none">
-                  <FileText
-                    size={32}
-                    className="text-muted-foreground/30 mb-2"
-                  />
-                  <p className="text-xs font-semibold text-muted-foreground/80">
-                    No email body content to preview
-                  </p>
-                  <p className="text-[10px] text-muted-foreground/60 mt-1">
-                    Return to the Visual or HTML Editor tab to add some text
-                    first.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Help box footer - Only shown in editors */}
-      {(activeTab === "visual" || activeTab === "html") && (
-        <EmailEditorHelpBox onInsert={insertPlaceholder} />
+          <EmailEditorHelpBox onInsert={(tag) => insert('insertText', tag)} />
+        </>
       )}
 
-      {/* CTA Button Popover Modal */}
-      <CtaButtonModal
-        show={showCtaModal}
-        onClose={() => setShowCtaModal(false)}
-        onInsert={handleInsertCta}
-      />
+      {dialog === 'cta' && <CtaButtonModal show onClose={() => setDialog(null)} onInsert={insertCta} />}
+      {dialog === 'link' && <LinkSheet selectedText={linkText.trim()} onClose={() => setDialog(null)} onInsert={insertLink} />}
     </div>
-  );
+  )
 }

@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
-import { type AppEnv, assertModule, currentUser, requireAuth } from '../../_shared/auth.ts'
-import { type Db, isUUID, sql } from '../../_shared/db.ts'
+import { type AppEnv, currentUser, requireAuth } from '../../_shared/auth.ts'
+import { type Db, isUUID, sql, transaction } from '../../_shared/db.ts'
 import { env, frontendURL } from '../../_shared/env.ts'
-import { badRequest, internal, notFound } from '../../_shared/http.ts'
+import { buildEmailBlastMessage, sendGmailMessage } from '../../_shared/gmail.ts'
+import { ApiError, badRequest, internal, notFound } from '../../_shared/http.ts'
 import { bindJSON, fields } from '../../_shared/email/bind.ts'
-import { trimSpace } from '../../_shared/email/csv.ts'
 import {
   exchangeGmailCode,
   getGmailProfileEmail,
@@ -12,8 +12,8 @@ import {
   gmailAuthURL,
   gmailRedirectURI,
   randomOAuthStateID,
-  testGmailRefreshToken,
 } from '../../_shared/email/oauth.ts'
+import { senderAccessToken, senderTokenApiError } from '../../_shared/email/sender-token.ts'
 import { senderPublicOutput, type SenderRow } from '../../_shared/email/senders.ts'
 
 interface OAuthStateRow {
@@ -25,7 +25,9 @@ interface OAuthStateRow {
 }
 
 const NOT_FOUND = 'Sender account not found.'
-const PUBLIC_COLUMNS = sql`id, "name", email, is_default, created`
+const PUBLIC_COLUMNS = sql`id, "name", email, is_default, needs_reconnect, created`
+const TEST_SUBJECT = 'Konex test email'
+const TEST_BODY = '<p>This is a test email from {sender_name} &lt;{sender_email}&gt;, sent by Konex.</p>'
 
 async function findSender(id: string): Promise<SenderRow | null> {
   if (!isUUID(id)) return null
@@ -40,7 +42,6 @@ async function clearOtherDefaultSenders(db: Db, exceptId: string | null): Promis
 export const senders = new Hono<AppEnv>({ strict: false })
 
 senders.get('/api/senders', requireAuth, async (c) => {
-  assertModule(currentUser(c), 'senders')
   try {
     const rows = await sql<SenderRow[]>`select ${PUBLIC_COLUMNS} from public.sender_accounts order by created`
     return c.json(rows.map(senderPublicOutput))
@@ -50,17 +51,16 @@ senders.get('/api/senders', requireAuth, async (c) => {
 })
 
 senders.patch('/api/senders/:id', requireAuth, async (c) => {
-  assertModule(currentUser(c), 'senders')
   const sender = await findSender(c.req.param('id'))
   if (!sender) throw notFound(NOT_FOUND)
   const message = 'Invalid sender update.'
   const input = fields(await bindJSON(c, message), message)
   const nameInput = input.optionalString('name')
   const isDefault = input.bool('is_default')
-  const name = nameInput === null ? sender.name : trimSpace(nameInput)
+  const name = nameInput === null ? sender.name : nameInput.trim()
   if (nameInput !== null && name === '') throw badRequest('Sender display name is required.')
   try {
-    const updated = await sql.begin(async (tx) => {
+    const updated = await transaction(async (tx) => {
       if (isDefault === true) await clearOtherDefaultSenders(tx, sender.id)
       const [row] = await tx<SenderRow[]>`
         update public.sender_accounts set "name" = ${name}, is_default = ${isDefault ?? sender.is_default}
@@ -82,7 +82,6 @@ senders.patch('/api/senders/:id', requireAuth, async (c) => {
 })
 
 senders.delete('/api/senders/:id', requireAuth, async (c) => {
-  assertModule(currentUser(c), 'senders')
   const sender = await findSender(c.req.param('id'))
   if (!sender) throw notFound(NOT_FOUND)
   try {
@@ -94,12 +93,12 @@ senders.delete('/api/senders/:id', requireAuth, async (c) => {
 })
 
 senders.get('/api/senders/gmail/connect', requireAuth, async (c) => {
-  const user = assertModule(currentUser(c), 'senders')
+  const user = currentUser(c)
   const clientId = env('GMAIL_CLIENT_ID')
   if (clientId === '' || env('GMAIL_CLIENT_SECRET') === '') {
     throw badRequest('Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.')
   }
-  const name = trimSpace(c.req.query('name') ?? '')
+  const name = (c.req.query('name') ?? '').trim()
   if (name === '') throw badRequest('Sender display name is required.')
 
   const state = randomOAuthStateID()
@@ -121,7 +120,7 @@ senders.get('/api/senders/gmail/connect', requireAuth, async (c) => {
 })
 
 senders.get('/api/senders/gmail/callback', async (c) => {
-  const redirect = (result: string) => c.redirect(`${frontendURL()}/senders?${result}`, 302)
+  const redirect = (result: string) => c.redirect(`${frontendURL()}/settings/accounts?${result}`, 302)
   if ((c.req.query('error') ?? '') !== '') return redirect('error=oauth_denied')
   const code = c.req.query('code') ?? ''
   const stateKey = c.req.query('state') ?? ''
@@ -188,9 +187,10 @@ senders.get('/api/senders/gmail/callback', async (c) => {
     gmail_client_secret: env('GMAIL_CLIENT_SECRET'),
     gmail_refresh_token: refreshToken,
     is_default: state.is_default,
+    needs_reconnect: false,
   }
   try {
-    await sql.begin(async (tx) => {
+    await transaction(async (tx) => {
       if (values.is_default) await clearOtherDefaultSenders(tx, existing?.id ?? null)
       if (existing) await tx`update public.sender_accounts set ${tx(values)} where id = ${existing.id}`
       else await tx`insert into public.sender_accounts ${tx(values)}`
@@ -202,27 +202,27 @@ senders.get('/api/senders/gmail/callback', async (c) => {
 })
 
 senders.post('/api/senders/:id/test', requireAuth, async (c) => {
-  assertModule(currentUser(c), 'senders')
-  const id = c.req.param('id')
-  const [sender] = isUUID(id)
-    ? await sql<{ gmail_client_id: string; gmail_client_secret: string; gmail_refresh_token: string }[]>`
-        select gmail_client_id, gmail_client_secret, gmail_refresh_token from public.sender_accounts where id = ${id}
-      `
-    : []
-  if (!sender) throw notFound(NOT_FOUND)
-  const clientId = env('GMAIL_CLIENT_ID') || sender.gmail_client_id
-  const clientSecret = env('GMAIL_CLIENT_SECRET') || sender.gmail_client_secret
-  if (clientId === '' || clientSecret === '' || sender.gmail_refresh_token === '') {
-    throw badRequest('Sender account is missing Gmail OAuth credentials.')
-  }
-  let status: number
+  const user = currentUser(c)
+  const token = await senderAccessToken(c.req.param('id')).catch((err) => {
+    throw senderTokenApiError(err)
+  })
+  let raw: string
   try {
-    status = await testGmailRefreshToken(clientId, clientSecret, sender.gmail_refresh_token)
+    raw = buildEmailBlastMessage(
+      { name: user.name || user.username, email: user.email },
+      TEST_SUBJECT,
+      TEST_BODY,
+      '',
+      token.sender.name,
+      token.sender.email,
+    )
   } catch (err) {
-    throw internal('Gmail token exchange request failed.', err)
+    throw badRequest(`Could not build the test email: ${err instanceof Error ? err.message : String(err)}`)
   }
-  if (status !== 200) {
-    throw badRequest('Gmail token exchange failed; reconnect this account or check the OAuth configuration.')
+  try {
+    await sendGmailMessage(token.accessToken, raw)
+  } catch (err) {
+    throw new ApiError(502, 'Gmail did not accept the test email.', {}, err)
   }
-  return c.json({ ok: true, message: 'Credentials are valid — token exchange succeeded' })
+  return c.json({ ok: true, sent_to: user.email, message: `Test email sent to ${user.email}.` })
 })

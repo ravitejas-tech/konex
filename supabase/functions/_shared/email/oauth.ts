@@ -66,19 +66,3 @@ export async function getGmailProfileEmail(accessToken: string): Promise<string>
   const profile = await response.json()
   return typeof profile?.emailAddress === 'string' ? profile.emailAddress : ''
 }
-
-export async function testGmailRefreshToken(clientId: string, clientSecret: string, refreshToken: string): Promise<number> {
-  const response = await fetch(GMAIL_TOKEN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: 'refresh_token',
-    }),
-    signal: AbortSignal.timeout(10_000),
-  })
-  await response.body?.cancel()
-  return response.status
-}

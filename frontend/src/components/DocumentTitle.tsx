@@ -1,27 +1,20 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
-// Longest matching prefix wins, so /leads/:id/vpi resolves to "Lead VPI" before "Leads".
-const TITLES: [string, string][] = [
+// Longest matching prefix wins, so /campaigns/new resolves to "New campaign" before "Campaigns".
+const TITLES: Array<[string, string]> = [
   ['/login', 'Sign in'],
-  ['/dashboard', 'Dashboard'],
-  ['/contact-requests', 'Inquiries'],
-  ['/leads/', 'Lead VPI'],
-  ['/leads', 'Leads'],
-  ['/pipeline', 'Pipeline'],
-  ['/proposals', 'Proposals'],
+  ['/overview', 'Overview'],
   ['/campaigns', 'Campaigns'],
-  ['/calendar', 'Calendar'],
-  ['/posts', 'Post'],
-  ['/knowledge', 'Knowledge Base'],
-  ['/design', 'Design'],
-  ['/email-blasts', 'Email Blasts'],
-  ['/email-templates', 'Templates'],
-  ['/senders', 'Senders'],
-  ['/domains', 'Domains'],
-  ['/users', 'Users'],
-  ['/roles', 'Roles'],
-  ['/vpi', 'VPI Config'],
+  ['/campaigns/new', 'New campaign'],
+  ['/contacts', 'Contacts'],
+  ['/contacts/new', 'Add contact'],
+  ['/contacts/import', 'Import contacts'],
+  ['/templates', 'Templates'],
+  ['/settings', 'Settings'],
+  ['/settings/accounts', 'Email accounts'],
+  ['/settings/people', 'People'],
+  ['/settings/password', 'Change password'],
 ]
 
 export default function DocumentTitle() {

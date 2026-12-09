@@ -1,67 +1,54 @@
-import { Component, ErrorInfo, ReactNode } from 'react';
-import { AlertTriangle, RefreshCw, ArrowLeft } from 'lucide-react';
+import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react'
 
 interface Props {
-  children?: ReactNode;
+  children?: ReactNode
 }
 
 interface State {
-  hasError: boolean;
-  error: Error | null;
+  error: Error | null
 }
 
 export default class ErrorBoundary extends Component<Props, State> {
-  public state: State = {
-    hasError: false,
-    error: null,
-  };
+  public state: State = { error: null }
 
   public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+    return { error }
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Konex UI Render Error:', error, errorInfo);
+    console.error('Konex UI render error:', error, errorInfo)
   }
 
   public render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
-          <div className="surface p-8 max-w-md w-full rounded-2xl border border-destructive/30 shadow-2xl space-y-4">
-            <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
-              <AlertTriangle size={24} />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-foreground">Something went wrong</h2>
-              <p className="text-xs text-muted-foreground mt-1">
-                An unexpected render error occurred while displaying this page.
-              </p>
-            </div>
-            {this.state.error && (
-              <div className="p-3 bg-muted/50 rounded-lg border border-border text-left font-mono text-[11px] text-destructive overflow-x-auto max-h-32">
-                {this.state.error.message}
-              </div>
-            )}
-            <div className="flex gap-2 justify-center pt-2">
-              <a
-                href="/proposals"
-                className="px-4 py-2 text-xs font-semibold border border-border rounded-xl hover:bg-muted inline-flex items-center gap-1.5"
-              >
-                <ArrowLeft size={14} /> Back to Proposals
-              </a>
-              <button
-                onClick={() => window.location.reload()}
-                className="button-primary px-4 py-2 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
-              >
-                <RefreshCw size={14} /> Reload Page
-              </button>
-            </div>
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-background p-5">
+        <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-card bg-card p-8 text-center shadow-clay">
+          <span className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-tone-rose text-tone-rose-ink shadow-tile">
+            <AlertTriangle size={26} strokeWidth={2.2} aria-hidden="true" />
+          </span>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display text-xl font-semibold">Something went wrong</h2>
+            <p className="text-sm text-muted-foreground">This screen hit an error. Reloading usually fixes it.</p>
+          </div>
+          <p className="w-full overflow-x-auto rounded-control bg-muted p-3 text-left font-mono text-[12px] text-destructive shadow-well">
+            {this.state.error.message}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <a href="/overview" className="inline-flex h-11 items-center gap-2 rounded-control bg-card px-4 text-sm font-extrabold shadow-clay-sm focus-ring">
+              <ArrowLeft size={18} strokeWidth={2.2} aria-hidden="true" /> Overview
+            </a>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex h-11 items-center gap-2 rounded-control bg-primary px-4 text-sm font-extrabold text-primary-foreground shadow-btn focus-ring"
+            >
+              <RefreshCw size={18} strokeWidth={2.2} aria-hidden="true" /> Reload
+            </button>
           </div>
         </div>
-      );
-    }
-
-    return this.props.children;
+      </div>
+    )
   }
 }

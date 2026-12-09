@@ -1,8 +1,7 @@
-import { sql } from '../db.ts'
-import { env } from '../env.ts'
-import { buildEmailBlastMessage, refreshGmailAccessToken, sendGmailMessage } from '../gmail.ts'
-import { BATCH_SIZE_DEFAULT, batchEnd, type LeadVariablesRow, recipientVariables } from './blasts.ts'
-import { skipLeadOutreachSync } from './list-db.ts'
+import { type Db, sql, transaction } from '../db.ts'
+import { buildEmailBlastMessage, sendGmailMessage } from '../gmail.ts'
+import { BATCH_SIZE_DEFAULT, batchEnd, type ContactVariables, recipientVariables } from './blasts.ts'
+import { senderAccessToken, SenderTokenError } from './sender-token.ts'
 
 const WORK_BUDGET_MS = 100_000
 const CLAIM_RESERVE_MS = 20_000
@@ -40,6 +39,7 @@ interface Recipient {
   name: string
   email: string
   sent: boolean
+  failed: boolean
   lead: string | null
 }
 
@@ -49,17 +49,23 @@ interface Progress {
   failed: number
 }
 
-type Lead = LeadVariablesRow & { id: string; status: string }
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+export async function contactVariables(db: Db, recipient: { name: string; email: string; lead: string | null }) {
+  const columns = db`"name", email, phone, company`
+  let lead: ContactVariables | undefined
+  if (recipient.lead) [lead] = await db<ContactVariables[]>`select ${columns} from public.leads where id = ${recipient.lead}`
+  if (!lead) [lead] = await db<ContactVariables[]>`select ${columns} from public.leads where lower(email) = lower(${recipient.email}) limit 1`
+  return recipientVariables(recipient, lead ?? null)
+}
 
 export async function runDueEmailBlasts(onlyBlast?: string): Promise<void> {
   const deadline = Date.now() + WORK_BUDGET_MS
   await sql`
     delete from public.email_blast_jobs j
     using public.email_blasts b
-    where b.id = j.blast and b.status <> 'sending'
+    where b.id = j.blast and b.status not in ('sending', 'paused')
   `
   while (Date.now() < deadline - CLAIM_RESERVE_MS) {
     const job = await claimJob(onlyBlast)
@@ -112,11 +118,15 @@ async function sendJob(job: Job, deadline: number): Promise<void> {
     select id, status, subject, body_html, body_text, sender_name, sender_email, sender_account, batch_size, delay_between_batches
     from public.email_blasts where id = ${job.blast}
   `
+  if (blast?.status === 'paused') {
+    await releaseJob(job, null)
+    return
+  }
   if (!blast || blast.status !== 'sending') {
     await sql`delete from public.email_blast_jobs where blast = ${job.blast} and lease_token = ${job.lease_token}`
     return
   }
-  const accessToken = await senderAccessToken(blast)
+  const accessToken = await blastAccessToken(blast)
   const batchSize = Math.trunc(blast.batch_size) > 0 ? Math.trunc(blast.batch_size) : BATCH_SIZE_DEFAULT
   const delaySeconds = Math.trunc(blast.delay_between_batches)
   const [{ total }] = await sql<{ total: number }[]>`
@@ -128,7 +138,7 @@ async function sendJob(job: Job, deadline: number): Promise<void> {
   while (progress.index < total) {
     const end = batchEnd(progress.index, batchSize, total)
     const recipients = await sql<Recipient[]>`
-      select id, "name", email, sent, lead from public.email_blast_leads
+      select id, "name", email, sent, failed, lead from public.email_blast_leads
       where campaign = ${blast.id} and seq <= ${job.last_seq}
       order by seq
       offset ${progress.index} limit ${end - progress.index}
@@ -139,15 +149,19 @@ async function sendJob(job: Job, deadline: number): Promise<void> {
         await releaseJob(job, progress, new Date())
         return
       }
-      if (recipient.sent) {
+      if (recipient.sent || recipient.failed) {
         progress.index++
         await saveProgress(job, progress)
-      } else {
-        await deliver(blast, accessToken, recipient, job, progress)
+        continue
       }
+      if (!(await stillSending(job))) {
+        await releaseJob(job, progress)
+        return
+      }
+      await deliver(blast, accessToken, recipient, job, progress)
     }
     if (progress.index < end) continue
-    await saveTotals(job, progress)
+    await saveTotals(job)
     if (progress.index < total && delaySeconds > 0) {
       const dueAt = Date.now() + delaySeconds * 1000
       if (dueAt >= deadline) {
@@ -157,45 +171,37 @@ async function sendJob(job: Job, deadline: number): Promise<void> {
       await sleep(delaySeconds * 1000)
     }
   }
-  await completeBlast(job, progress)
+  await completeBlast(job)
 }
 
-async function senderAccessToken(blast: Blast): Promise<string> {
-  if (!blast.sender_account) throw new BlastFailure('email blast has no sender account')
-  const [sender] = await sql<{ gmail_client_id: string; gmail_client_secret: string; gmail_refresh_token: string }[]>`
-    select gmail_client_id, gmail_client_secret, gmail_refresh_token from public.sender_accounts where id = ${blast.sender_account}
-  `
-  if (!sender) throw new BlastFailure('sender account not found')
-  const clientId = env('GMAIL_CLIENT_ID') || sender.gmail_client_id
-  const clientSecret = env('GMAIL_CLIENT_SECRET') || sender.gmail_client_secret
-  const refreshToken = sender.gmail_refresh_token
-  if (!clientId || !clientSecret || !refreshToken) {
-    throw new BlastFailure('Gmail OAuth credentials are not configured for this sender')
-  }
+async function blastAccessToken(blast: Blast): Promise<string> {
+  if (!blast.sender_account) throw new BlastFailure('campaign has no sender account')
   try {
-    return await refreshGmailAccessToken(clientId, clientSecret, refreshToken)
+    return (await senderAccessToken(blast.sender_account)).accessToken
   } catch (err) {
-    throw new BlastFailure(`could not refresh Gmail access token: ${messageOf(err)}`)
+    if (err instanceof SenderTokenError) throw new BlastFailure(err.message)
+    throw err
   }
 }
 
-async function linkedLead(recipient: Recipient): Promise<Lead | null> {
-  const columns = sql`id, status, "name", email, company, phone, title, industry, city, "state", country, linkedin_url, website, category`
-  if (recipient.lead) {
-    const [lead] = await sql<Lead[]>`select ${columns} from public.leads where id = ${recipient.lead}`
-    if (lead) return lead
-  }
-  const [lead] = await sql<Lead[]>`select ${columns} from public.leads where email = ${recipient.email} limit 1`
-  return lead ?? null
+async function stillSending(job: Job): Promise<boolean> {
+  const [row] = await sql<{ status: string }[]>`
+    select b.status
+    from public.email_blast_jobs j
+    join public.email_blasts b on b.id = j.blast
+    where j.blast = ${job.blast} and j.lease_token = ${job.lease_token}
+  `
+  if (!row) throw new LeaseLost()
+  return row.status === 'sending'
 }
 
 async function deliver(blast: Blast, accessToken: string, recipient: Recipient, job: Job, progress: Progress): Promise<void> {
-  const lead = await linkedLead(recipient)
+  const variables = await contactVariables(sql, recipient)
   let ok = true
   let error = ''
   try {
     const raw = buildEmailBlastMessage(
-      recipientVariables(recipient, lead),
+      variables,
       blast.subject,
       blast.body_html,
       blast.body_text,
@@ -211,12 +217,13 @@ async function deliver(blast: Blast, accessToken: string, recipient: Recipient, 
   if (ok) progress.sent++
   else progress.failed++
 
+  const now = new Date()
   const result = ok
-    ? { sent: true, failed: false, error_message: '', sent_at: new Date().toISOString() }
-    : { sent: false, failed: true, error_message: error }
+    ? { sent: true, failed: false, error_message: '', sent_at: now.toISOString(), failed_at: null }
+    : { sent: false, failed: true, error_message: error, failed_at: now }
   let leased: boolean
   try {
-    leased = await sql.begin(async (tx) => {
+    leased = await transaction(async (tx) => {
       await tx`update public.email_blast_leads set ${tx(result)} where id = ${recipient.id}`
       const rows = await tx`
         update public.email_blast_jobs
@@ -224,16 +231,16 @@ async function deliver(blast: Blast, accessToken: string, recipient: Recipient, 
         where blast = ${job.blast} and lease_token = ${job.lease_token}
         returning blast
       `
-      return rows.length > 0
+      if (rows.length === 0) return false
+      await tx`
+        update public.email_blasts
+        set total_sent = total_sent + ${ok ? 1 : 0}, total_failed = total_failed + ${ok ? 0 : 1}
+        where id = ${job.blast}
+      `
+      return true
     })
   } catch (err) {
     throw new BlastFailure(`could not save recipient result: ${messageOf(err)}`)
-  }
-  if (ok && lead?.status === 'new') {
-    await sql.begin(async (tx) => {
-      await skipLeadOutreachSync(tx)
-      await tx`update public.leads set status = 'contacted' where id = ${lead.id} and status = 'new'`
-    }).catch(() => {})
   }
   if (!leased) throw new LeaseLost()
   await sleep(RECIPIENT_PAUSE_MS)
@@ -249,49 +256,60 @@ async function saveProgress(job: Job, progress: Progress): Promise<void> {
   if (rows.length === 0) throw new LeaseLost()
 }
 
-async function saveTotals(job: Job, progress: Progress): Promise<void> {
+const recipientTotals = (db: Db, blast: string) => db`
+  select count(*) filter (where sent) as sent, count(*) filter (where failed) as failed
+  from public.email_blast_leads where campaign = ${blast}
+`
+
+async function saveTotals(job: Job): Promise<void> {
   const rows = await sql`
     update public.email_blasts b
-    set total_sent = ${progress.sent}, total_failed = ${progress.failed}
-    from public.email_blast_jobs j
+    set total_sent = t.sent, total_failed = t.failed
+    from (${recipientTotals(sql, job.blast)}) t, public.email_blast_jobs j
     where b.id = ${job.blast} and j.blast = b.id and j.lease_token = ${job.lease_token}
     returning b.id
   `.catch((err) => {
-    throw new BlastFailure(`could not save email blast progress: ${messageOf(err)}`)
+    throw new BlastFailure(`could not save campaign progress: ${messageOf(err)}`)
   })
   if (rows.length === 0) throw new LeaseLost()
 }
 
-async function completeBlast(job: Job, progress: Progress): Promise<void> {
+async function completeBlast(job: Job): Promise<void> {
   let leased: boolean
   try {
-    leased = await sql.begin(async (tx) => {
+    leased = await transaction(async (tx) => {
       const rows = await tx`
         delete from public.email_blast_jobs where blast = ${job.blast} and lease_token = ${job.lease_token} returning blast
       `
       if (rows.length === 0) return false
       await tx`
-        update public.email_blasts
+        update public.email_blasts b
         set status = 'completed', sent_at = ${new Date().toISOString()}, error_message = '',
-            total_sent = ${progress.sent}, total_failed = ${progress.failed}
-        where id = ${job.blast}
+            total_sent = t.sent, total_failed = t.failed
+        from (${recipientTotals(tx, job.blast)}) t
+        where b.id = ${job.blast}
       `
       return true
     })
   } catch (err) {
-    throw new BlastFailure(`could not mark email blast completed: ${messageOf(err)}`)
+    throw new BlastFailure(`could not mark campaign completed: ${messageOf(err)}`)
   }
   if (!leased) throw new LeaseLost()
 }
 
 async function failBlast(job: Job, message: string): Promise<void> {
   try {
-    await sql.begin(async (tx) => {
+    await transaction(async (tx) => {
       const rows = await tx`
         delete from public.email_blast_jobs where blast = ${job.blast} and lease_token = ${job.lease_token} returning blast
       `
       if (rows.length > 0) {
-        await tx`update public.email_blasts set status = 'failed', error_message = ${message} where id = ${job.blast}`
+        await tx`
+          update public.email_blasts b
+          set status = 'failed', error_message = ${message}, total_sent = t.sent, total_failed = t.failed
+          from (${recipientTotals(tx, job.blast)}) t
+          where b.id = ${job.blast}
+        `
       }
     })
   } catch (err) {

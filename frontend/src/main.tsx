@@ -9,16 +9,24 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
 })
 
-document.documentElement.classList.add('dark')
-
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />
       <Toaster
-        position="top-right"
+        position="top-center"
         toastOptions={{
-          style: { fontFamily: 'Oxanium, sans-serif', fontSize: '14px', background: 'var(--card)', color: 'var(--foreground)', border: '1px solid var(--border)' },
+          style: {
+            fontFamily: 'Nunito, system-ui, sans-serif',
+            fontWeight: 700,
+            fontSize: '14px',
+            background: '#FFFFFF',
+            color: '#1E2A3B',
+            borderRadius: '18px',
+            boxShadow: '6px 8px 16px rgba(30,42,59,.12), -4px -4px 12px rgba(255,255,255,.9)',
+          },
+          success: { iconTheme: { primary: '#13796F', secondary: '#FFFFFF' } },
+          error: { iconTheme: { primary: '#B0284E', secondary: '#FFFFFF' } },
         }}
       />
     </QueryClientProvider>

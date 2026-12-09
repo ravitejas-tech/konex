@@ -1,10 +1,12 @@
 # Konex
 
-Leads, sales pipeline, proposals, email outreach and marketing campaigns in one workspace.
+Keeper of Network Email Execution: send personal emails in bulk from your own Gmail account.
+Contacts, templates, campaigns sent in batches (with pause and resume), Gmail email accounts,
+people, and an overview page. Everyone who can sign in has the same access.
 
 The React frontend (`frontend/`) runs on hosted Supabase (`supabase/`): Postgres with row-level
-security, Supabase Auth (email + password), Storage, one Edge Function for custom API routes, and
-`pg_cron` for scheduled jobs. There is no other server.
+security, Supabase Auth (email + password), one Edge Function for custom API routes, and `pg_cron`
+for scheduled jobs. There is no other server.
 
 ## Layout
 
@@ -15,15 +17,17 @@ frontend/                      React 18 + Vite + TypeScript
   src/api/client.ts            axios client for the `api` Edge Function
 supabase/
   config.jsonc                 Supabase CLI config (`api` runs with verify_jwt off; it checks tokens itself)
-  migrations/                  schema, access rules, storage buckets, seed data, scheduled jobs
-  functions/api/               the `api` Edge Function (Hono); routes/ holds one module per area
-  functions/_shared/           code shared by the routes (auth, db, storage, Gmail, AI providers, ...)
+  migrations/                  schema, access rules, scheduled jobs (latest scope: *_konex_email_scope.sql)
+  functions/api/               the `api` Edge Function (Hono): routes/users, email-blasts, senders
+  functions/_shared/           code shared by the routes (auth, db, Gmail, campaign worker)
   scripts/create-user.mjs      creates a user from the command line
 ```
 
-The browser reads and writes plain tables directly through PostgREST; the policies in
-`supabase/migrations/*_access.sql` decide what each role may touch. Anything with business rules,
-external APIs or secrets goes through the Edge Function at `<SUPABASE_URL>/functions/v1/api/...`.
+The browser reads and writes contacts (`leads`) and templates (`email_templates`) directly through
+PostgREST (CSV import included) and loads the overview with the `overview_stats` RPC. It may
+read campaigns, recipients, people and the non-secret columns of email accounts; every other write
+(campaigns, people, Gmail accounts) goes through the Edge Function at
+`<SUPABASE_URL>/functions/v1/api/...`. Policies allow any active person (`private.is_member()`).
 
 ## Local development
 
@@ -36,14 +40,14 @@ The frontend reads `VITE_*` values from the repo-root `.env`. Only `VITE_*` name
 
 ## First user
 
-Public sign-up is off. Create the first admin from the repo root; the script asks for the password
+Public sign-up is off. Create the first person from the repo root; the script asks for the password
 without echoing it:
 
 ```sh
-node supabase/scripts/create-user.mjs you@example.com yourname admin "Your Name"
+node supabase/scripts/create-user.mjs you@example.com "Your Name"
 ```
 
-After that, admins add users from the Users page.
+After that, anyone signed in can add people from Settings.
 
 ## Deploying backend changes
 
@@ -69,10 +73,13 @@ Rules that are easy to miss:
 
 - New tables are not reachable through the Data API until you grant them: add
   `grant select, insert, update, delete on public.<table> to authenticated;` (only the operations its
-  policies allow) next to the table's RLS policies. The function connects as the database owner and
-  is not affected.
+  policies allow) next to the table's RLS policies, using `(select private.is_member())` in the
+  policies. Secrets and job queues (`email_blast_jobs`, `gmail_oauth_states`, Gmail tokens) get no
+  browser access. The function connects as the database owner and is not affected.
 - The Edge Function's Postgres client runs with query pipelining off (`_shared/db.ts`). The
   transaction pooler stalls on pipelined queries from Edge Functions; keep it off.
+- With pipelining off, postgres.js `sql.begin` cannot start a transaction (it fails with
+  `UNSAFE_TRANSACTION`). Use `transaction(async (tx) => ...)` from `_shared/db.ts` instead.
 
 ## Scheduled jobs
 
@@ -82,16 +89,13 @@ function's `CRON_SECRET`).
 
 | Job | Schedule | Work |
 | --- | --- | --- |
-| `email-blasts` | every minute | sends the next due batch of each running email blast |
-| `visual-generations` | every minute | finishes AI visual renders still in progress |
-| `explee-sync` | every minute | runs the Explee sync when `EXPLEE_SYNC_INTERVAL` has passed |
-| `proposal-reminders` | every 5 minutes | proposal reminder emails and expiry |
-| `analytics-sync` | hourly | Instagram / YouTube sync when `ANALYTICS_SYNC_INTERVAL` has passed |
-| `storage-cleanup` | daily 03:17 UTC | removes Storage files whose record was deleted |
+| `email-blasts` | every minute | sends the next due batch of each campaign that is sending (paused campaigns wait) |
 
-## Integrations
+## Gmail
 
-Optional; each feature reports that it is not configured until its secrets are set (see `.env.example`):
-an LLM provider for AI drafting, Higgsfield for post visuals, Google OAuth for Gmail senders and
-YouTube analytics, a Meta app for Instagram analytics, and Explee for outreach sync. OAuth redirect URIs
-point at the Edge Function, e.g. `https://<project-ref>.supabase.co/functions/v1/api/senders/gmail/callback`.
+Email accounts connect through Google OAuth (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, see
+`.env.example`). Register the redirect URI
+`https://<project-ref>.supabase.co/functions/v1/api/senders/gmail/callback` in Google Cloud; after
+sign-in the function redirects to `<FRONTEND_URL>/settings/accounts`. When Google rejects an
+account's refresh token (`invalid_grant`), the account is flagged `needs_reconnect` and shows up on
+the overview until someone reconnects it.

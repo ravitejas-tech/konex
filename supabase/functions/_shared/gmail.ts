@@ -1,6 +1,16 @@
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const TEMPLATE_TOKEN = /\{\s*([a-zA-Z0-9_]+)\s*\}/g
 
+export class GmailTokenError extends Error {
+  constructor(public code: string, public status: number) {
+    super(`${code || 'token exchange rejected'} (HTTP ${status})`)
+  }
+
+  get needsReconnect(): boolean {
+    return this.code === 'invalid_grant'
+  }
+}
+
 export async function refreshGmailAccessToken(clientId: string, clientSecret: string, refreshToken: string): Promise<string> {
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -20,7 +30,7 @@ export async function refreshGmailAccessToken(clientId: string, clientSecret: st
     throw new Error(`token endpoint returned an invalid response (HTTP ${response.status})`)
   }
   if (!response.ok || !result.access_token) {
-    throw new Error(`${result.error || 'token exchange rejected'} (HTTP ${response.status})`)
+    throw new GmailTokenError(typeof result.error === 'string' ? result.error : '', response.status)
   }
   return result.access_token
 }
@@ -85,6 +95,11 @@ export function isValidEmail(value: string): boolean {
   return EMAIL_PATTERN.test(value) && !/[\r\n<>,;"]/.test(value)
 }
 
+export interface MailAddress {
+  name: string
+  email: string
+}
+
 export function buildEmailBlastMessage(
   variables: Record<string, string>,
   subject: string,
@@ -92,9 +107,10 @@ export function buildEmailBlastMessage(
   bodyText: string,
   senderName: string,
   senderEmail: string,
+  to?: MailAddress,
 ): string {
-  const email = (variables.email ?? '').trim()
-  if (!isValidEmail(email) || email !== variables.email?.trim()) throw new Error('invalid recipient email address')
+  const email = (to?.email ?? variables.email ?? '').trim()
+  if (!isValidEmail(email)) throw new Error('invalid recipient email address')
   const sender = senderEmail.trim()
   if (!isValidEmail(sender) || sender !== senderEmail) throw new Error('invalid sender email address')
   variables.sender_name = senderName
@@ -102,8 +118,9 @@ export function buildEmailBlastMessage(
   subject = emailSafeFormat(subject, variables)
   bodyHTML = emailSafeFormat(bodyHTML, variables)
   bodyText = emailSafeFormat(bodyText, variables)
+  const toName = to ? to.name : emailSafeFormat(variables.name ?? '', variables)
   let message = ''
-  message += `To: ${qEncode(emailSafeFormat(variables.name ?? '', variables))} <${email}>\r\n`
+  message += `To: ${qEncode(toName)} <${email}>\r\n`
   message += `From: ${qEncode(senderName)} <${senderEmail}>\r\n`
   message += `Subject: ${qEncode(subject)}\r\n`
   message += 'MIME-Version: 1.0\r\n'

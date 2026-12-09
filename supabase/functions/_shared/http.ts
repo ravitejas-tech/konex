@@ -42,13 +42,3 @@ export async function readJSON<T = Record<string, unknown>>(c: Context, limitByt
     throw badRequest('Failed to read the request body.')
   }
 }
-
-export async function readForm(c: Context, limitBytes: number): Promise<FormData> {
-  const length = Number(c.req.header('content-length') ?? '0')
-  if (length > limitBytes) throw new ApiError(413, 'Request entity too large.')
-  try {
-    return await c.req.raw.formData()
-  } catch {
-    throw badRequest('Failed to read the multipart form.')
-  }
-}

@@ -13,30 +13,33 @@ export const sql = postgres(env('DB_POOLER_URL') || env('SUPABASE_DB_URL'), {
 })
 
 export type Sql = typeof sql
-export type Tx = postgres.TransactionSql
+export type Tx = postgres.ReservedSql
 export type Db = Sql | Tx
-export type Row = Record<string, unknown>
+
+export async function transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const tx = await sql.reserve()
+  try {
+    await tx`begin`
+    let result: T
+    try {
+      result = await fn(tx)
+    } catch (err) {
+      await tx`rollback`.catch(() => {})
+      throw err
+    }
+    await tx`commit`
+    return result
+  } finally {
+    tx.release()
+  }
+}
 
 export function isUniqueViolation(err: unknown): boolean {
   return (err as { code?: string })?.code === '23505'
-}
-
-export function isForeignKeyViolation(err: unknown): boolean {
-  return (err as { code?: string })?.code === '23503'
-}
-
-export function isInvalidUUID(err: unknown): boolean {
-  return (err as { code?: string })?.code === '22P02'
 }
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function isUUID(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value)
-}
-
-export async function findById<T extends Row = Row>(db: Db, table: string, id: string): Promise<T | null> {
-  if (!isUUID(id)) return null
-  const rows = await db<T[]>`select * from ${db(table)} where id = ${id}`
-  return rows[0] ?? null
 }

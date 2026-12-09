@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { sql } from './db.ts'
-import { forbidden, unauthorized } from './http.ts'
+import { unauthorized } from './http.ts'
 import { admin } from './supabase.ts'
 
 export interface AuthUser {
@@ -8,9 +8,6 @@ export interface AuthUser {
   email: string
   username: string
   name: string
-  role: string
-  role_name: string
-  modules: string[]
   is_active: boolean
 }
 
@@ -29,9 +26,8 @@ async function verifiedUserId(token: string): Promise<string | null> {
 
 export async function loadUser(id: string): Promise<AuthUser | null> {
   const rows = await sql<AuthUser[]>`
-    select u.id, u.email, u.username, u.name, u.role, u.is_active, r.name as role_name, r.modules
+    select u.id, u.email, u.username, u.name, u.is_active
     from public.users u
-    join public.roles r on r.id = u.role
     where u.id = ${id}
   `
   const user = rows[0]
@@ -55,38 +51,7 @@ export function currentUser(c: Context<AppEnv>): AuthUser {
   return user
 }
 
-export function hasModule(user: AuthUser | null, module: string): boolean {
-  return !!user && user.modules.includes(module)
-}
-
-export function isAdmin(user: AuthUser | null): boolean {
-  return !!user && user.role_name === 'admin'
-}
-
-export function assertModule(user: AuthUser | null, module: string): AuthUser {
-  if (!user) throw unauthorized('Authentication is required.')
-  if (!hasModule(user, module)) {
-    throw forbidden(`Access denied: module "${module}" is not available for role "${user.role}".`)
-  }
-  return user
-}
-
-export function assertAdmin(user: AuthUser | null): AuthUser {
-  if (!user || !isAdmin(user)) throw forbidden('An admin role is required.')
-  return user
-}
-
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   currentUser(c)
-  await next()
-}
-
-export const requireModule = (module: string): MiddlewareHandler<AppEnv> => async (c, next) => {
-  assertModule(c.get('user'), module)
-  await next()
-}
-
-export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
-  assertAdmin(c.get('user'))
   await next()
 }

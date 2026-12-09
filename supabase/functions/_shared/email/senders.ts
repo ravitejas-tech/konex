@@ -5,9 +5,17 @@ export interface SenderRow {
   name: string
   email: string
   is_default: boolean
+  needs_reconnect: boolean
   created: Date | string
 }
 
 export function senderPublicOutput(row: SenderRow) {
-  return { id: row.id, name: row.name, email: row.email, is_default: row.is_default, created: pbDate(row.created) }
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    is_default: row.is_default,
+    needs_reconnect: row.needs_reconnect,
+    created: pbDate(row.created),
+  }
 }

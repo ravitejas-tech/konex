@@ -26,6 +26,7 @@ Deno.test('senderPublicOutput never contains OAuth credentials', () => {
     name: 'Konex',
     email: 'team@example.com',
     is_default: true,
+    needs_reconnect: false,
     created: new Date('2026-12-08T10:00:00Z'),
     gmail_client_id: 'client-id',
     gmail_client_secret: 'client-secret',
@@ -36,6 +37,7 @@ Deno.test('senderPublicOutput never contains OAuth credentials', () => {
     name: 'Konex',
     email: 'team@example.com',
     is_default: true,
+    needs_reconnect: false,
     created: '2026-12-08 10:00:00.000Z',
   })
 })
