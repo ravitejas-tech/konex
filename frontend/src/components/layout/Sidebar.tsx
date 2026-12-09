@@ -18,9 +18,13 @@ export default function Sidebar() {
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
       <div className="flex h-20 items-center gap-3 px-5">
-        <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-primary font-display text-[22px] font-semibold text-primary-foreground shadow-blob">
-          K
-        </span>
+        <img
+          src="/konex-logo.png"
+          alt=""
+          width={44}
+          height={44}
+          className="h-11 w-11 shrink-0 drop-shadow-[0_6px_10px_rgba(30,42,59,0.22)]"
+        />
         <span className="flex flex-col">
           <span className="font-display text-[22px] font-semibold leading-none">Konex</span>
           <span className="mt-1 text-[11px] font-bold text-muted-foreground">Email execution</span>

@@ -66,8 +66,9 @@ mobile tab bar.
 ## Installable app (PWA)
 
 - `public/site.webmanifest` (start URL `/overview`, sage theme, shortcuts), icons in `public/`
-  (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, favicons: the
-  lagoon "K" tile), and `public/sw.js`, registered from `src/lib/install.ts`.
+  (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32/64.png`,
+  and `konex-logo.png` for the sidebar and sign-in), all cut from the clay "K + paper plane" logo in
+  `design/konex-logo-source.png`, and `public/sw.js`, registered from `src/lib/install.ts`.
 - The service worker only handles same-origin GETs: page loads are network-first with the last
   `index.html` as the offline fallback; `/assets/*` (hashed) are cache-first and the old build's files
   are dropped when a new build loads. It never touches Supabase calls. Bump the cache names in `sw.js`

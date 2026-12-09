@@ -57,9 +57,13 @@ export default function Login() {
           <span className="absolute right-[26px] top-[52px] h-10 w-[92px] rounded-full bg-tone-mint shadow-blob md:top-6" />
           <span className="absolute right-[54px] top-[190px] h-[38px] w-[38px] rotate-[18deg] rounded-[12px] bg-tone-butter-strong shadow-blob md:top-[170px]" />
           <span className="absolute left-[50px] top-[210px] h-6 w-[46px] rounded-full bg-tone-sky shadow-blob md:top-[190px]" />
-          <span className="absolute left-1/2 top-[104px] flex h-[132px] w-[132px] -translate-x-1/2 items-center justify-center rounded-[42px] bg-primary font-display text-[68px] font-semibold text-primary-foreground shadow-blob md:top-[70px]">
-            K
-          </span>
+          <img
+            src="/konex-logo.png"
+            alt=""
+            width={132}
+            height={132}
+            className="absolute left-1/2 top-[104px] h-[132px] w-[132px] -translate-x-1/2 drop-shadow-[0_16px_24px_rgba(30,42,59,0.28)] md:top-[70px]"
+          />
         </div>
 
         <div className="mb-[26px] flex flex-col gap-2 text-center">

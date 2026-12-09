@@ -1,10 +1,10 @@
-const SHELL = 'konex-shell-v1'
+const SHELL = 'konex-shell-v2'
 const ASSETS = 'konex-assets-v1'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL)
-      .then((cache) => cache.addAll(['/', '/site.webmanifest', '/icon-192.png', '/favicon.svg']))
+      .then((cache) => cache.addAll(['/', '/site.webmanifest', '/icon-192.png', '/konex-logo.png', '/favicon-32.png']))
       .then(() => self.skipWaiting()),
   )
 })
