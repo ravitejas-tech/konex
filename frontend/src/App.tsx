@@ -8,6 +8,7 @@ import { refreshAuthenticatedUser } from './api/auth'
 import { supabase } from './lib/supabase'
 import { useAuthStore } from './store/auth'
 
+const Landing = lazy(() => import('./pages/landing/Landing'))
 const Login = lazy(() => import('./pages/Login'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const Overview = lazy(() => import('./pages/overview/Overview'))
@@ -59,10 +60,10 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={null}>
           <Routes>
+            <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<AppShell />}>
-                <Route path="/" element={<Navigate to="/overview" replace />} />
                 <Route path="/overview" element={<Overview />} />
 
                 <Route path="/campaigns" element={<Campaigns />} />

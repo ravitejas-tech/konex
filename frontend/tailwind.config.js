@@ -1,8 +1,10 @@
 /** @type {import('tailwindcss').Config} */
+const mix = (variable) => `color-mix(in srgb, var(--${variable}) calc(<alpha-value> * 100%), transparent)`
+
 const tone = (name) => ({
-  DEFAULT: `var(--tone-${name})`,
-  strong: `var(--tone-${name}-strong)`,
-  ink: `var(--tone-${name}-ink)`,
+  DEFAULT: mix(`tone-${name}`),
+  strong: mix(`tone-${name}-strong`),
+  ink: mix(`tone-${name}-ink`),
 })
 
 export default {
@@ -10,22 +12,22 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: 'var(--background)',
-        foreground: 'var(--foreground)',
-        card: { DEFAULT: 'var(--card)', foreground: 'var(--foreground)' },
-        popover: { DEFAULT: 'var(--card)', foreground: 'var(--foreground)' },
-        primary: { DEFAULT: 'var(--primary)', foreground: 'var(--primary-foreground)' },
-        secondary: { DEFAULT: 'var(--secondary)', foreground: 'var(--foreground)' },
-        muted: { DEFAULT: 'var(--muted)', foreground: 'var(--muted-foreground)' },
-        accent: { DEFAULT: 'var(--accent)', foreground: 'var(--accent-foreground)' },
-        destructive: { DEFAULT: 'var(--destructive)', foreground: 'var(--destructive-foreground)' },
-        border: 'var(--border)',
-        input: 'var(--muted)',
-        ring: 'var(--primary)',
+        background: mix('background'),
+        foreground: mix('foreground'),
+        card: { DEFAULT: mix('card'), foreground: mix('foreground') },
+        popover: { DEFAULT: mix('card'), foreground: mix('foreground') },
+        primary: { DEFAULT: mix('primary'), foreground: mix('primary-foreground') },
+        secondary: { DEFAULT: mix('secondary'), foreground: mix('foreground') },
+        muted: { DEFAULT: mix('muted'), foreground: mix('muted-foreground') },
+        accent: { DEFAULT: mix('accent'), foreground: mix('accent-foreground') },
+        destructive: { DEFAULT: mix('destructive'), foreground: mix('destructive-foreground') },
+        border: mix('border'),
+        input: mix('muted'),
+        ring: mix('primary'),
         sidebar: {
-          DEFAULT: 'var(--secondary)',
-          foreground: 'var(--foreground)',
-          border: 'var(--border)',
+          DEFAULT: mix('secondary'),
+          foreground: mix('foreground'),
+          border: mix('border'),
         },
         tone: {
           sky: tone('sky'),
@@ -53,6 +55,7 @@ export default {
         well: 'inset 6px 7px 14px rgba(30,42,59,.10), inset -6px -7px 14px rgba(255,255,255,.95)',
         btn: '0 12px 20px -8px rgba(19,121,111,.6), inset -4px -6px 10px rgba(0,0,0,.2), inset 4px 6px 10px rgba(255,255,255,.3)',
         sheet: '0 -16px 40px rgba(30,42,59,.18), inset 0 6px 12px rgba(255,255,255,.9)',
+        shot: '0 30px 60px -20px rgba(30,42,59,.35), 0 0 0 1px rgba(30,42,59,.06)',
       },
       keyframes: {
         shimmer: { '100%': { transform: 'translateX(100%)' } },

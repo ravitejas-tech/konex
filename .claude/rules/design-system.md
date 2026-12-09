@@ -37,6 +37,9 @@ Module tones (pastel tile + strong clay object + readable ink text):
 | rose | Failed / errors | `bg-tone-rose` | `bg-tone-rose-strong` | `text-tone-rose-ink` |
 | pistachio | Overview | `bg-tone-pistachio` | `bg-tone-pistachio-strong` | `text-tone-pistachio-ink` |
 
+Theme colours are wrapped in `color-mix()` in `tailwind.config.js`, so opacity modifiers work on
+them (`bg-background/80`, `border-primary/30`).
+
 Contrast: body text ≥ 4.5:1. White text only on `bg-primary` or ink. Status is never colour alone:
 always a word too ("Sent", "Failed").
 
@@ -85,6 +88,15 @@ Icons: `lucide-react`, stroke 2.2, 18–22px. No emoji in UI.
   flows hide the tab bar and put their main action in a sticky `ActionBar` at the bottom.
 - Build responsive with Tailwind (`md:` prefixes, `hidden md:block` / `md:hidden` pairs for a
   table vs card list). Never ship a layout that only works at one width.
+
+## Motion (marketing pages)
+
+The landing page (`src/pages/landing/Landing.tsx`) animates on scroll with CSS only: put
+`data-reveal="up|left|right|zoom|rise|pop|draw"` on an element and `style={after(ms)}` for a stagger;
+`useScrollReveal()` adds `data-shown` when it enters the viewport. Ambient float: `float-a|b|c`; a
+drawn line: `draw-in` on an SVG path with `pathLength={1}`. All of it lives in `src/index.css` inside
+`prefers-reduced-motion: no-preference`, so reduced-motion users get the content without movement.
+Keep app screens calm: no scroll reveals inside the signed-in app.
 
 ## Patterns that every screen follows
 

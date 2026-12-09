@@ -116,3 +116,77 @@ select option {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
   }
 }
+
+@keyframes konex-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -10px;
+  }
+}
+
+@keyframes konex-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    translate: var(--reveal-x, 0) var(--reveal-y, 28px);
+    scale: var(--reveal-scale, 1);
+    transition:
+      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      translate 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      scale 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      transform 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  [data-reveal][data-shown] {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  [data-reveal='left'] {
+    --reveal-x: -44px;
+    --reveal-y: 0px;
+  }
+  [data-reveal='right'] {
+    --reveal-x: 56px;
+    --reveal-y: 0px;
+  }
+  [data-reveal='zoom'] {
+    --reveal-y: 24px;
+    --reveal-scale: 0.94;
+  }
+  [data-reveal='rise'] {
+    --reveal-y: 90px;
+  }
+  [data-reveal='pop'] {
+    --reveal-y: 0px;
+    --reveal-scale: 0.3;
+    transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  [data-reveal='draw'] {
+    --reveal-y: 0px;
+    --reveal-scale: 1 0;
+    transform-origin: top;
+  }
+  .float-a {
+    animation: konex-float 6s ease-in-out infinite;
+  }
+  .float-b {
+    animation: konex-float 8s ease-in-out -3s infinite;
+  }
+  .float-c {
+    animation: konex-float 7s ease-in-out -1.5s infinite;
+  }
+  .draw-in {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: konex-draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.9s forwards;
+  }
+}

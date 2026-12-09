@@ -19,7 +19,8 @@ src/lib/                    supabase client, formatting, small helpers
 src/store/auth.ts           signed-in user (zustand)
 ```
 
-Routes: `/overview` (default after sign-in), `/campaigns`, `/campaigns/new`, `/campaigns/:id`,
+Routes: `/` (public landing page, `src/pages/landing/Landing.tsx`; signed-in people are sent to
+`/overview`), `/overview` (default after sign-in), `/campaigns`, `/campaigns/new`, `/campaigns/:id`,
 `/contacts`, `/contacts/new`, `/contacts/:id`, `/contacts/import`, `/templates`, `/templates/new`,
 `/templates/:id`, `/settings`, `/settings/accounts`, `/settings/people`, `/settings/password`,
 `/login`. Flow routes (`*/new`, `/:id` editors, `/contacts/import`, `/settings/password`) hide the
