@@ -70,6 +70,7 @@ Tones come from `src/lib/tones.ts`: `'sky' | 'peach' | 'butter' | 'mint' | 'rose
 | `accounts.ts` | `listEmailAccounts`, `updateEmailAccount`, `deleteEmailAccount`, `gmailConnectUrl({name, isDefault, accountId})`, `testEmailAccount`, `GMAIL_ERRORS` |
 | `people.ts` | `listPeople`, `addPerson({name, email, password})`, `updatePerson`, `removePerson` |
 | `overview.ts` | `getOverviewStats(period)` |
+| `sharing.ts` | `listPendingShares`, `countPendingShares`, `countSentShares`, `listShareHistory(box, page)`, `getShare`, `listSharedContacts(shareId, page)`, `countAlreadyYours`, `listShareRecipients`, `shareContacts(recipientId, leadIds, note)`, `acceptShare`, `declineShare`, `cancelShare` |
 | `auth.ts` | `authenticateUser`, `signOut`, `changePassword(current, next)` |
 
 All list functions return `RecordPage<T>` = `{ items, page, perPage, totalItems, totalPages }`.

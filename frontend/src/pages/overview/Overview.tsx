@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { AlertCircle, ChevronRight, Mail, RefreshCw, Send, UserPlus, XCircle, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ChevronRight, Inbox, Mail, RefreshCw, Send, UserPlus, XCircle, type LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
 import { getOverviewStats } from '../../api/overview'
 import { campaignProgress, listCampaigns, listSendingCampaigns } from '../../api/campaigns'
@@ -161,9 +161,11 @@ export default function Overview() {
   }
 
   if (firstRun) {
+    const shares = stats.attention?.filter((item) => item.kind === 'incoming_share') ?? []
     return (
       <>
         {header}
+        {shares.map((item) => <AttentionRow key={attentionKey(item)} item={item} />)}
         <FirstRun />
       </>
     )
@@ -236,7 +238,7 @@ export default function Overview() {
             ) : (
               sending.map((campaign) => <SendingCard key={campaign.id} campaign={campaign} />)
             )}
-            {attention.map((item) => <AttentionRow key={item.kind === 'reconnect' ? `r-${item.sender_id}` : `f-${item.id}`} item={item} />)}
+            {attention.map((item) => <AttentionRow key={attentionKey(item)} item={item} />)}
           </div>
         )}
       </div>
@@ -339,7 +341,32 @@ function SendingCard({ campaign }: { campaign: Campaign }) {
   )
 }
 
+function attentionKey(item: AttentionItem): string {
+  if (item.kind === 'reconnect') return `r-${item.sender_id}`
+  if (item.kind === 'incoming_share') return `s-${item.id}`
+  return `f-${item.id}`
+}
+
 function AttentionRow({ item }: { item: AttentionItem }) {
+  if (item.kind === 'incoming_share') {
+    return (
+      <Link
+        to={`/contacts/shared/${item.id}`}
+        className="flex items-center gap-3 rounded-[24px] bg-tone-peach px-4 py-3.5 text-foreground shadow-tile transition hover:brightness-[1.02] focus-ring"
+      >
+        <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-accent text-accent-foreground shadow-blob">
+          <Inbox size={20} strokeWidth={2.2} aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[15px] font-extrabold leading-snug">
+            {item.from || 'Someone'} sent you {plural(item.count, 'contact')}
+          </span>
+          <span className="text-[13px] text-tone-peach-ink">Review them before they're added</span>
+        </span>
+        <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-tone-peach-ink" />
+      </Link>
+    )
+  }
   const reconnect = item.kind === 'reconnect'
   return (
     <Link
@@ -433,15 +460,15 @@ const FIRST_STEPS: { to: string; icon: LucideIcon; tone: Tone; title: string; bo
 
 function FirstRun() {
   return (
-    <Card className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+    <Card className="flex w-full flex-col gap-4 lg:p-8">
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-xl font-semibold">Welcome to Konex</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">Three steps to your first campaign.</p>
       </div>
-      <ol className="flex flex-col">
+      <ol className="flex flex-col lg:grid lg:grid-cols-3 lg:gap-4">
         {FIRST_STEPS.map((step, index) => (
-          <li key={step.to} className={clsx(index > 0 && 'border-t-2 border-muted')}>
-            <Link to={step.to} className="flex items-center gap-3.5 py-3.5 text-foreground focus-ring">
+          <li key={step.to} className={clsx(index > 0 && 'border-t-2 border-muted lg:border-t-0')}>
+            <Link to={step.to} className="flex items-center gap-3.5 py-3.5 text-foreground focus-ring lg:h-full lg:rounded-tile lg:bg-secondary lg:p-5 lg:shadow-clay-sm lg:transition lg:hover:bg-card">
               <IconBlob icon={step.icon} tone={step.tone} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[15px] font-extrabold">{index + 1}. {step.title}</span>

@@ -51,8 +51,10 @@ mobile tab bar.
 
 ## Auth
 
-- Email + password through Supabase Auth (`src/api/auth.ts`). There are no roles or modules:
-  every active person sees everything. `ProtectedRoute` only checks that someone is signed in.
+- Email + password through Supabase Auth (`src/api/auth.ts`). There are no roles or modules.
+  Each person sees only their own contacts, templates, campaigns, email accounts and stats (RLS does
+  the filtering, so queries don't add an owner filter); people send contacts to each other through
+  `src/api/sharing.ts`. `ProtectedRoute` only checks that someone is signed in.
 - People are created by other people (Settings › People); there is no public sign-up.
 
 ## Forms
@@ -60,6 +62,18 @@ mobile tab bar.
 - Controlled inputs with the `TextField` family; validate on submit and next to the field.
 - Email must look like an email; name and email are required for contacts.
 - Disable the submit button while saving and show the saving state in its label.
+
+## Installable app (PWA)
+
+- `public/site.webmanifest` (start URL `/overview`, sage theme, shortcuts), icons in `public/`
+  (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, favicons: the
+  lagoon "K" tile), and `public/sw.js`, registered from `src/lib/install.ts`.
+- The service worker only handles same-origin GETs: page loads are network-first with the last
+  `index.html` as the offline fallback; `/assets/*` (hashed) are cache-first and the old build's files
+  are dropped when a new build loads. It never touches Supabase calls. Bump the cache names in `sw.js`
+  when you change what it caches.
+- `useInstallApp()` gives the browser's install prompt (Settings shows an "Install Konex" card, or the
+  Share › Add to Home Screen steps on iPhone). Hosting must serve `sw.js` without long caching.
 
 ## Checking your work
 

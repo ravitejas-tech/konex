@@ -161,8 +161,19 @@ users.delete('/api/users/:id', requireAuth, async (c) => {
   const id = c.req.param('id')
   if (!isUUID(id)) throw notFound()
   if (id === me.id) throw badRequest("You can't delete your own account.")
-  const [existing] = await sql`select id from public.users where id = ${id}`
+  const [existing] = await sql<{ id: string; name: string; owns_data: boolean }[]>`
+    select u.id, u."name",
+      exists (select 1 from public.leads where owner = u.id)
+        or exists (select 1 from public.email_templates where owner = u.id)
+        or exists (select 1 from public.email_blasts where owner = u.id)
+        or exists (select 1 from public.sender_accounts where owner = u.id)
+        or exists (select 1 from public.contact_shares where sender = u.id or recipient = u.id) as owns_data
+    from public.users u where u.id = ${id}
+  `
   if (!existing) throw notFound()
+  if (existing.owns_data) {
+    throw badRequest(`${existing.name || 'This person'} has their own contacts, templates or campaigns, so they can only be deactivated.`)
+  }
   const { error } = await admin.auth.admin.deleteUser(id)
   if (error) throw internal('Failed to delete record.', error)
   await sql`delete from public.users where id = ${id}`

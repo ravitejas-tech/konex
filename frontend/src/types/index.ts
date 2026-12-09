@@ -84,6 +84,7 @@ export interface Person {
 export type OverviewPeriod = 'week' | 'month' | 'all'
 
 export type AttentionItem =
+  | { kind: 'incoming_share'; id: string; from: string; count: number }
   | { kind: 'reconnect'; sender_id: string; email: string }
   | { kind: 'failed_campaign'; id: string; name: string }
 
@@ -99,4 +100,37 @@ export interface OverviewStats {
   campaigns_sending: number
   series: { start: string; sent: number }[]
   attention: AttentionItem[]
+}
+
+export type ShareStatus = 'pending' | 'accepted' | 'declined' | 'cancelled'
+
+export interface SharePerson {
+  id: string
+  name: string
+  email: string
+}
+
+export interface ContactShare {
+  id: string
+  sender: string
+  recipient: string
+  note: string
+  status: ShareStatus
+  total: number
+  added: number
+  skipped: number
+  created: string
+  answered: string | null
+  sender_user: SharePerson | null
+  recipient_user: SharePerson | null
+}
+
+export interface SharedContact {
+  id: string
+  seq: number
+  name: string
+  email: string
+  phone: string
+  company: string
+  already_yours: boolean
 }

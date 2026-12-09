@@ -163,7 +163,7 @@ export default function NewCampaign() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 md:gap-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 md:gap-6">
       <PageHeader
         title={TITLES[step]}
         subtitle={`Step ${index + 1} of 3 · ${STEP_LABELS[index]}`}

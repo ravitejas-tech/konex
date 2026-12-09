@@ -31,7 +31,13 @@ paths:
 - New tables in `public`: enable RLS, add policies, and **grant** exactly the matching operations to
   `authenticated` (new projects don't grant tables to the API roles automatically; without the grant
   the browser gets "permission denied"). `service_role` already has default privileges.
-- Access model: every active person has the same access. Policies use `(select private.is_member())`.
+- Access model: every row belongs to one person (`owner uuid not null references public.users(id)`,
+  `default auth.uid()` for tables the browser writes). Policies use
+  `owner = (select auth.uid()) and (select private.is_member())`; child tables check their parent's
+  owner. The Edge Function bypasses RLS, so every route filters by `owner = user.id` itself and sets
+  `owner` on insert. People (`users`) are visible to every member. Contact sharing goes through the
+  security-definer functions `share_contacts`, `accept_contact_share`, `decline_contact_share`,
+  `cancel_contact_share`.
   Secrets (Gmail tokens, OAuth states, job queues) get no browser access at all.
 - Columns: text `not null default ''`, numbers `double precision not null default 0`, booleans
   `not null default false`, timestamps `timestamptz`, relations `uuid` foreign keys.

@@ -17,6 +17,7 @@ import { senderAccessToken, senderTokenApiError } from '../../_shared/email/send
 import { senderPublicOutput, type SenderRow } from '../../_shared/email/senders.ts'
 
 interface OAuthStateRow {
+  owner: string
   username: string
   name: string
   is_default: boolean
@@ -29,21 +30,27 @@ const PUBLIC_COLUMNS = sql`id, "name", email, is_default, needs_reconnect, creat
 const TEST_SUBJECT = 'Konex test email'
 const TEST_BODY = '<p>This is a test email from {sender_name} &lt;{sender_email}&gt;, sent by Konex.</p>'
 
-async function findSender(id: string): Promise<SenderRow | null> {
+async function findSender(id: string, owner: string): Promise<SenderRow | null> {
   if (!isUUID(id)) return null
-  const [row] = await sql<SenderRow[]>`select ${PUBLIC_COLUMNS} from public.sender_accounts where id = ${id}`
+  const [row] = await sql<SenderRow[]>`select ${PUBLIC_COLUMNS} from public.sender_accounts where id = ${id} and owner = ${owner}`
   return row ?? null
 }
 
-async function clearOtherDefaultSenders(db: Db, exceptId: string | null): Promise<void> {
-  await db`update public.sender_accounts set is_default = false where is_default and id is distinct from ${exceptId}::uuid`
+async function clearOtherDefaultSenders(db: Db, owner: string, exceptId: string | null): Promise<void> {
+  await db`
+    update public.sender_accounts set is_default = false
+    where owner = ${owner} and is_default and id is distinct from ${exceptId}::uuid
+  `
 }
 
 export const senders = new Hono<AppEnv>({ strict: false })
 
 senders.get('/api/senders', requireAuth, async (c) => {
+  const user = currentUser(c)
   try {
-    const rows = await sql<SenderRow[]>`select ${PUBLIC_COLUMNS} from public.sender_accounts order by created`
+    const rows = await sql<SenderRow[]>`
+      select ${PUBLIC_COLUMNS} from public.sender_accounts where owner = ${user.id} order by created
+    `
     return c.json(rows.map(senderPublicOutput))
   } catch (err) {
     throw internal('Failed to load sender accounts.', err)
@@ -51,7 +58,8 @@ senders.get('/api/senders', requireAuth, async (c) => {
 })
 
 senders.patch('/api/senders/:id', requireAuth, async (c) => {
-  const sender = await findSender(c.req.param('id'))
+  const user = currentUser(c)
+  const sender = await findSender(c.req.param('id'), user.id)
   if (!sender) throw notFound(NOT_FOUND)
   const message = 'Invalid sender update.'
   const input = fields(await bindJSON(c, message), message)
@@ -61,7 +69,7 @@ senders.patch('/api/senders/:id', requireAuth, async (c) => {
   if (nameInput !== null && name === '') throw badRequest('Sender display name is required.')
   try {
     const updated = await transaction(async (tx) => {
-      if (isDefault === true) await clearOtherDefaultSenders(tx, sender.id)
+      if (isDefault === true) await clearOtherDefaultSenders(tx, user.id, sender.id)
       const [row] = await tx<SenderRow[]>`
         update public.sender_accounts set "name" = ${name}, is_default = ${isDefault ?? sender.is_default}
         where id = ${sender.id}
@@ -82,7 +90,7 @@ senders.patch('/api/senders/:id', requireAuth, async (c) => {
 })
 
 senders.delete('/api/senders/:id', requireAuth, async (c) => {
-  const sender = await findSender(c.req.param('id'))
+  const sender = await findSender(c.req.param('id'), currentUser(c).id)
   if (!sender) throw notFound(NOT_FOUND)
   try {
     await sql`delete from public.sender_accounts where id = ${sender.id}`
@@ -106,6 +114,7 @@ senders.get('/api/senders/gmail/connect', requireAuth, async (c) => {
     await sql`
       insert into public.gmail_oauth_states ${sql({
         state_key: state,
+        owner: user.id,
         username: user.username,
         name,
         is_default: c.req.query('is_default') === 'true',
@@ -130,7 +139,7 @@ senders.get('/api/senders/gmail/callback', async (c) => {
   try {
     ;[state] = await sql<OAuthStateRow[]>`
       delete from public.gmail_oauth_states where state_key = ${stateKey}
-      returning username, "name", is_default, sender_id, expires_at
+      returning owner, username, "name", is_default, sender_id, expires_at
     `
   } catch (err) {
     throw internal('Could not consume Gmail OAuth state.', err)
@@ -138,6 +147,7 @@ senders.get('/api/senders/gmail/callback', async (c) => {
   if (!state) return redirect('error=invalid_state')
   const expiresAt = Date.parse(state.expires_at)
   if (Number.isNaN(expiresAt) || Date.now() > expiresAt) return redirect('error=invalid_state')
+  const owner = state.owner
 
   let accessToken: string
   let refreshToken: string
@@ -161,7 +171,7 @@ senders.get('/api/senders/gmail/callback', async (c) => {
     if (isUUID(state.sender_id)) {
       try {
         ;[existing] = await sql<{ id: string; gmail_refresh_token: string }[]>`
-          select id, gmail_refresh_token from public.sender_accounts where id = ${state.sender_id}
+          select id, gmail_refresh_token from public.sender_accounts where id = ${state.sender_id} and owner = ${owner}
         `
       } catch {
         existing = undefined
@@ -171,7 +181,7 @@ senders.get('/api/senders/gmail/callback', async (c) => {
   } else {
     try {
       ;[existing] = await sql<{ id: string; gmail_refresh_token: string }[]>`
-        select id, gmail_refresh_token from public.sender_accounts where email = ${email}
+        select id, gmail_refresh_token from public.sender_accounts where owner = ${owner} and email = ${email}
       `
     } catch (err) {
       throw internal('Could not check for an existing sender account.', err)
@@ -191,9 +201,9 @@ senders.get('/api/senders/gmail/callback', async (c) => {
   }
   try {
     await transaction(async (tx) => {
-      if (values.is_default) await clearOtherDefaultSenders(tx, existing?.id ?? null)
+      if (values.is_default) await clearOtherDefaultSenders(tx, owner, existing?.id ?? null)
       if (existing) await tx`update public.sender_accounts set ${tx(values)} where id = ${existing.id}`
-      else await tx`insert into public.sender_accounts ${tx(values)}`
+      else await tx`insert into public.sender_accounts ${tx({ ...values, owner })}`
     })
   } catch (err) {
     throw internal('Could not save connected Gmail account.', err)
@@ -203,7 +213,9 @@ senders.get('/api/senders/gmail/callback', async (c) => {
 
 senders.post('/api/senders/:id/test', requireAuth, async (c) => {
   const user = currentUser(c)
-  const token = await senderAccessToken(c.req.param('id')).catch((err) => {
+  const sender = await findSender(c.req.param('id'), user.id)
+  if (!sender) throw notFound(NOT_FOUND)
+  const token = await senderAccessToken(sender.id).catch((err) => {
     throw senderTokenApiError(err)
   })
   let raw: string

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Plus, RotateCw, SearchX, TriangleAlert, Upload, Users } from 'lucide-react'
+import { ChevronRight, Forward, Inbox, Plus, RotateCw, SearchX, TriangleAlert, Upload, Users } from 'lucide-react'
 import clsx from 'clsx'
 import {
   Avatar,
@@ -15,11 +15,15 @@ import {
   Skeleton,
 } from '../../components/ui'
 import { countContacts, listContacts } from '../../api/contacts'
+import { countPendingShares, listPendingShares } from '../../api/sharing'
 import { apiMessage } from '../../lib/apiMessage'
 import { plural, shortDate } from '../../lib/format'
 import { PAGE_SIZE, usePageParam } from '../../lib/paging'
 import { useDebounced } from '../../lib/useDebounced'
-import type { Contact } from '../../types'
+import type { Contact, ContactShare } from '../../types'
+import { personName } from './sharingUi'
+
+const SHARING_REFRESH_MS = 60_000
 
 function ContactRow({ contact, from }: { contact: Contact; from: string }) {
   const details = [contact.email, contact.phone].filter(Boolean).join(' · ')
@@ -83,6 +87,57 @@ function ContactTable({ contacts, from }: { contacts: Contact[]; from: string })
   )
 }
 
+function SharingLink({ waiting }: { waiting: number }) {
+  const label = waiting > 0 ? `Sharing, ${waiting.toLocaleString()} waiting for you` : 'Sharing'
+  const badge = waiting > 0 && (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 text-xs font-extrabold text-accent-foreground shadow-blob"
+    >
+      {waiting > 99 ? '99+' : waiting}
+    </span>
+  )
+  return (
+    <>
+      <span className="relative inline-flex md:hidden">
+        <IconLink to="/contacts/sharing" icon={Forward} label={label} />
+        {badge}
+      </span>
+      <ButtonLink to="/contacts/sharing" variant="secondary" icon={Forward} aria-label={label} className="relative hidden md:inline-flex">
+        Sharing
+        {badge}
+      </ButtonLink>
+    </>
+  )
+}
+
+function IncomingBanner({ shares }: { shares: ContactShare[] }) {
+  if (shares.length === 0) return null
+  const senders = new Set(shares.map((share) => share.sender))
+  const contacts = shares.reduce((sum, share) => sum + share.total, 0)
+  const title = senders.size > 1
+    ? `${senders.size.toLocaleString()} people sent you contacts`
+    : `${personName(shares[0].sender_user)} sent you ${plural(contacts, 'contact')}`
+  return (
+    <Link
+      to={shares.length === 1 ? `/contacts/shared/${shares[0].id}` : '/contacts/sharing'}
+      className="flex items-center gap-3 rounded-[22px] bg-tone-peach px-3.5 py-3 text-foreground shadow-tile transition hover:brightness-[1.02] focus-ring"
+    >
+      <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-accent text-accent-foreground shadow-blob">
+        <Inbox size={20} strokeWidth={2.2} aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-extrabold leading-snug">{title}</span>
+        <span className="text-[13px] text-tone-peach-ink">Review them before they're added</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-sm font-extrabold text-tone-peach-ink">
+        Review
+        <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" className="hidden md:block" />
+      </span>
+    </Link>
+  )
+}
+
 export default function Contacts() {
   const location = useLocation()
   const [page, setPage] = usePageParam()
@@ -96,6 +151,18 @@ export default function Contacts() {
     placeholderData: keepPreviousData,
   })
   const total = useQuery({ queryKey: ['contacts', 'count'], queryFn: () => countContacts() })
+  const waiting = useQuery({
+    queryKey: ['sharing', 'pending-count'],
+    queryFn: countPendingShares,
+    refetchInterval: SHARING_REFRESH_MS,
+  })
+  const waitingCount = waiting.data ?? 0
+  const incoming = useQuery({
+    queryKey: ['sharing', 'pending'],
+    queryFn: listPendingShares,
+    enabled: waitingCount > 0,
+    refetchInterval: SHARING_REFRESH_MS,
+  })
 
   const data = contacts.data
   useEffect(() => {
@@ -181,6 +248,7 @@ export default function Contacts() {
         subtitle={total.data === undefined ? undefined : plural(total.data, 'contact')}
         actions={
           <>
+            <SharingLink waiting={waitingCount} />
             <IconLink to="/contacts/import" icon={Upload} label="Import from CSV" className="md:hidden" />
             <ButtonLink to="/contacts/import" variant="secondary" icon={Upload} className="hidden md:inline-flex">
               Import
@@ -190,6 +258,7 @@ export default function Contacts() {
         }
       />
       <SearchField value={search} onChange={changeSearch} placeholder="Name, email or company" label="Search contacts" />
+      {waitingCount > 0 && <IncomingBanner shares={incoming.data ?? []} />}
       {body}
     </>
   )

@@ -92,7 +92,7 @@ function TemplateForm({ template, back }: { template?: Template; back: string })
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 md:gap-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 md:gap-6">
       <PageHeader
         title={template ? 'Edit template' : 'New template'}
         back={template ? back : undefined}
@@ -176,7 +176,7 @@ export default function TemplateEditor() {
   if (template.data) return <TemplateForm key={template.data.id} template={template.data} back={back} />
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 md:gap-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 md:gap-6">
       <PageHeader title="Edit template" back={back} />
       {template.isError ? (
         isNotFound(template.error) ? (

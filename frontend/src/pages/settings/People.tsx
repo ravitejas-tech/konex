@@ -82,7 +82,7 @@ export default function People() {
 
   const remove = (person: Person) => {
     confirmToast({
-      message: `Remove ${person.name || person.email}? They can't sign in any more. Contacts, templates and campaigns they made stay.`,
+      message: `Remove ${person.name || person.email}? Only people with no contacts, templates or campaigns of their own can be removed. Deactivate anyone else instead.`,
       confirmText: 'Remove',
       onConfirm: () => removeMutation.mutate(person),
     })

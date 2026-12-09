@@ -41,10 +41,10 @@ export default function ChangePassword() {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-2xl flex-col gap-4 md:gap-6">
+    <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-5xl flex-col gap-4 md:gap-6">
       <PageHeader title="Change password" subtitle="For signing in to Konex" back="/settings" />
 
-      <Card className="flex flex-col gap-4">
+      <Card className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-x-6">
         <PasswordField
           label="Current password"
           autoComplete="current-password"
@@ -68,7 +68,7 @@ export default function ChangePassword() {
           onChange={(event) => setConfirm(event.target.value)}
         />
         {failure && (
-          <p role="alert" className="flex items-start gap-2 rounded-control bg-tone-rose px-3.5 py-3 text-sm font-bold text-tone-rose-ink shadow-tile">
+          <p role="alert" className="flex items-start gap-2 md:col-span-3 rounded-control bg-tone-rose px-3.5 py-3 text-sm font-bold text-tone-rose-ink shadow-tile">
             <AlertCircle size={18} strokeWidth={2.2} aria-hidden="true" className="mt-px shrink-0" />
             {failure}
           </p>

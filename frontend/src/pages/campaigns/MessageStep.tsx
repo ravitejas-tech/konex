@@ -108,7 +108,7 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
 
   return (
     <>
-      <Card variant="soft" className="flex flex-col gap-3.5">
+      <Card variant="soft" className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-x-6 md:gap-y-4">
         <TextField
           label="Campaign name"
           value={values.name}
@@ -175,12 +175,12 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
           autoComplete="off"
         />
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 md:col-span-2">
           <span id={messageLabel} className="text-sm font-bold">Message</span>
           <div
             role="group"
             aria-labelledby={messageLabel}
-            className="h-[440px] overflow-hidden rounded-tile md:h-[500px]"
+            className="h-[440px] overflow-hidden rounded-tile md:h-[560px]"
           >
             <EmailEditor
               value={values.body}

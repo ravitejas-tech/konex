@@ -30,6 +30,7 @@ const NULLABLE_COLUMNS: Record<string, string[]> = {
 
 const UNIQUE_FIELDS: Record<string, string> = {
   idx_leads_email: 'email',
+  idx_leads_owner_email: 'email',
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -49,8 +50,9 @@ function recordError(error: PostgrestError, status: number, action: string): Rec
   switch (error.code) {
     case '23505': {
       const constraint = /unique constraint "([^"]+)"/.exec(error.message ?? '')?.[1] ?? ''
-      const field = /Key \((.+?)\)=\(/.exec(error.details ?? '')?.[1]?.replace(/::\w+/g, '').replace(/^lower\(|[()]/g, '')
-        ?? UNIQUE_FIELDS[constraint]
+      const keyColumns = /Key \((.+?)\)=\(/.exec(error.details ?? '')?.[1]
+      const field = keyColumns?.split(',').pop()?.replace(/::\w+/g, '').replace(/^\s*lower\(|[()\s]/g, '')
+        || UNIQUE_FIELDS[constraint]
       const data = field ? { [field]: { code: 'validation_not_unique', message: 'Value must be unique.' } } : {}
       return new RecordError(400, `Failed to ${action} record.`, data)
     }

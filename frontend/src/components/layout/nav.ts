@@ -16,8 +16,9 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const FLOW_ROUTES: RegExp[] = [
   /^\/campaigns\/new$/,
-  /^\/contacts\/(new|import)$/,
-  /^\/contacts\/[^/]+$/,
+  /^\/contacts\/(new|import|share)$/,
+  /^\/contacts\/shared\/[^/]+$/,
+  /^\/contacts\/(?!sharing$)[^/]+$/,
   /^\/templates\/[^/]+$/,
   /^\/settings\/password$/,
 ]

@@ -1,11 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Lock, LogOut, Mail, Users, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Download, Lock, LogOut, Mail, MonitorSmartphone, Users, type LucideIcon } from 'lucide-react'
+import toast from 'react-hot-toast'
 import clsx from 'clsx'
 import { listEmailAccounts } from '../../api/accounts'
 import { listPeople } from '../../api/people'
 import { Avatar, Button, Card, IconBlob, PageHeader } from '../../components/ui'
 import { plural } from '../../lib/format'
+import { useInstallApp } from '../../lib/install'
 import type { Tone } from '../../lib/tones'
 import { useAuthStore } from '../../store/auth'
 
@@ -82,7 +84,37 @@ export default function Settings() {
         ))}
       </nav>
 
+      <InstallCard />
+
       <p className="mt-2 text-center text-[13px] text-muted-foreground">Konex · Keeper of Network Email Execution</p>
     </>
+  )
+}
+
+function InstallCard() {
+  const { canInstall, installed, showAppleSteps, install } = useInstallApp()
+  if (installed || (!canInstall && !showAppleSteps)) return null
+
+  const onInstall = async () => {
+    if (await install()) toast.success('Konex installed')
+  }
+
+  return (
+    <Card className="flex items-center gap-3.5 md:p-5">
+      <IconBlob icon={MonitorSmartphone} tone="sky" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-extrabold">Install Konex</span>
+        <span className="text-[13px] text-muted-foreground">
+          {canInstall
+            ? 'Open it from your home screen or dock, like any other app.'
+            : 'In Safari, tap Share, then Add to Home Screen.'}
+        </span>
+      </div>
+      {canInstall && (
+        <Button size="sm" icon={Download} onClick={onInstall}>
+          Install
+        </Button>
+      )}
+    </Card>
   )
 }

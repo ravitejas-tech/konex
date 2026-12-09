@@ -116,7 +116,7 @@ function ContactEditor({ contact, back }: { contact?: Contact; back: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 md:gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 md:gap-6">
       <PageHeader
         title={contact ? 'Edit contact' : 'Add contact'}
         subtitle={contact ? `Added ${shortDate(contact.created)}` : undefined}
@@ -140,7 +140,7 @@ function ContactEditor({ contact, back }: { contact?: Contact; back: string }) {
       </div>
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <Card variant="soft" className="flex flex-col gap-4">
+        <Card variant="soft" className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-x-6">
           <TextField
             id="contact-name"
             label="Name"
@@ -211,7 +211,7 @@ export default function ContactForm() {
   if (contact.data) return <ContactEditor key={contact.data.id} contact={contact.data} back={back} />
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 md:gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 md:gap-6">
       <PageHeader title="Edit contact" back={back} />
       {contact.isError ? (
         isNotFound(contact.error) ? (

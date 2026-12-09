@@ -11,8 +11,8 @@ backend rules in `.claude/rules/backend.md` apply; this skill is the step-by-ste
 ## 1. Make the change
 
 - **Schema**: new file `supabase/migrations/<UTC timestamp>_<what>.sql`. Never edit an applied one.
-  For every new or changed table: `enable row level security`, policies using
-  `(select private.is_member())`, and explicit `grant select|insert|update|delete … to authenticated`
+  For every new or changed table: `enable row level security`, an `owner` column, policies using
+  `owner = (select auth.uid()) and (select private.is_member())`, and explicit `grant select|insert|update|delete … to authenticated`
   matching those policies. Secrets and queues get no grants.
 - **Route**: add it to the right module in `supabase/functions/api/routes/` (or a new module mounted
   in `api/index.ts`). Start with `requireAuth`, validate input with `readJSON` + `badRequest`, use

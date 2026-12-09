@@ -31,25 +31,27 @@ import { senderAccessToken, senderTokenApiError } from '../../_shared/email/send
 
 const NOT_FOUND = 'Campaign not found.'
 
-async function findBlast(db: Db, id: string, lock = false): Promise<EmailBlastRow | null> {
+async function findBlast(db: Db, id: string, owner: string, lock = false): Promise<EmailBlastRow | null> {
   if (!isUUID(id)) return null
   const [row] = lock
-    ? await db<EmailBlastRow[]>`select * from public.email_blasts where id = ${id} for update`
-    : await db<EmailBlastRow[]>`select * from public.email_blasts where id = ${id}`
+    ? await db<EmailBlastRow[]>`select * from public.email_blasts where id = ${id} and owner = ${owner} for update`
+    : await db<EmailBlastRow[]>`select * from public.email_blasts where id = ${id} and owner = ${owner}`
   return row ?? null
 }
 
-async function findSenderAccount(db: Db, id: string): Promise<{ id: string; name: string; email: string }> {
+async function findSenderAccount(db: Db, id: string, owner: string): Promise<{ id: string; name: string; email: string }> {
   const [sender] = isUUID(id)
-    ? await db<{ id: string; name: string; email: string }[]>`select id, "name", email from public.sender_accounts where id = ${id}`
+    ? await db<{ id: string; name: string; email: string }[]>`
+        select id, "name", email from public.sender_accounts where id = ${id} and owner = ${owner}
+      `
     : []
   if (!sender) throw notFound('Sender account not found.')
   return sender
 }
 
-async function pauseBlast(id: string): Promise<EmailBlastRow> {
+async function pauseBlast(id: string, owner: string): Promise<EmailBlastRow> {
   return await transaction(async (tx) => {
-    const blast = await findBlast(tx, id, true)
+    const blast = await findBlast(tx, id, owner, true)
     if (!blast) throw notFound(NOT_FOUND)
     const problem = pauseValidation(blast.status)
     if (problem) throw badRequest(problem)
@@ -58,9 +60,9 @@ async function pauseBlast(id: string): Promise<EmailBlastRow> {
   })
 }
 
-async function resumeBlast(id: string): Promise<EmailBlastRow> {
+async function resumeBlast(id: string, owner: string): Promise<EmailBlastRow> {
   const row = await transaction(async (tx) => {
-    const blast = await findBlast(tx, id, true)
+    const blast = await findBlast(tx, id, owner, true)
     if (!blast) throw notFound(NOT_FOUND)
     const problem = resumeValidation(blast.status)
     if (problem) throw badRequest(problem)
@@ -78,17 +80,19 @@ async function resumeBlast(id: string): Promise<EmailBlastRow> {
   return row
 }
 
-async function selectedContacts(db: Db, selection: RecipientSelection): Promise<ContactRow[]> {
+async function selectedContacts(db: Db, selection: RecipientSelection, owner: string): Promise<ContactRow[]> {
   if (selection.all) {
     const pattern = containsPattern(selection.search)
     const matches = selection.search === ''
       ? db`true`
       : db`(l."name" ilike ${pattern} or l.email ilike ${pattern} or l.company ilike ${pattern})`
-    return await db<ContactRow[]>`select l.id, l."name", l.email from public.leads l where ${matches} order by l.created, l.id`
+    return await db<ContactRow[]>`
+      select l.id, l."name", l.email from public.leads l where l.owner = ${owner} and ${matches} order by l.created, l.id
+    `
   }
   const rows: ContactRow[] = []
   for (const chunk of chunks(selection.ids)) {
-    rows.push(...await db<ContactRow[]>`select id, "name", email from public.leads where id in ${db(chunk)}`)
+    rows.push(...await db<ContactRow[]>`select id, "name", email from public.leads where owner = ${owner} and id in ${db(chunk)}`)
   }
   return orderByIds(rows, selection.ids)
 }
@@ -96,8 +100,9 @@ async function selectedContacts(db: Db, selection: RecipientSelection): Promise<
 export const emailBlasts = new Hono<AppEnv>({ strict: false })
 
 emailBlasts.get('/api/email-blasts', requireAuth, async (c) => {
+  const user = currentUser(c)
   try {
-    const rows = await sql<EmailBlastRow[]>`select * from public.email_blasts order by created desc`
+    const rows = await sql<EmailBlastRow[]>`select * from public.email_blasts where owner = ${user.id} order by created desc`
     return c.json(rows.map(emailBlastOutput))
   } catch (err) {
     throw internal('Failed to load campaigns.', err)
@@ -107,7 +112,7 @@ emailBlasts.get('/api/email-blasts', requireAuth, async (c) => {
 emailBlasts.post('/api/email-blasts', requireAuth, async (c) => {
   const user = currentUser(c)
   const values = campaignFields(await bindJSON(c, 'Invalid campaign.'), true)
-  const sender = await findSenderAccount(sql, values.sender_account_id!)
+  const sender = await findSenderAccount(sql, values.sender_account_id!, user.id)
   try {
     const [row] = await sql<EmailBlastRow[]>`
       insert into public.email_blasts ${sql({
@@ -125,6 +130,7 @@ emailBlasts.post('/api/email-blasts', requireAuth, async (c) => {
         total_sent: 0,
         total_failed: 0,
         created_by: user.username,
+        owner: user.id,
       })}
       returning *
     `
@@ -135,13 +141,14 @@ emailBlasts.post('/api/email-blasts', requireAuth, async (c) => {
 })
 
 emailBlasts.get('/api/email-blasts/:id', requireAuth, async (c) => {
+  const user = currentUser(c)
   const id = c.req.param('id')
   const [row] = isUUID(id)
     ? await sql<(EmailBlastRow & { next_batch_at: Date | null })[]>`
         select b.*, j.next_batch_at
         from public.email_blasts b
         left join public.email_blast_jobs j on j.blast = b.id
-        where b.id = ${id}
+        where b.id = ${id} and b.owner = ${user.id}
       `
     : []
   if (!row) throw notFound(NOT_FOUND)
@@ -149,9 +156,10 @@ emailBlasts.get('/api/email-blasts/:id', requireAuth, async (c) => {
 })
 
 emailBlasts.patch('/api/email-blasts/:id', requireAuth, async (c) => {
+  const user = currentUser(c)
   const values = campaignFields(await bindJSON(c, 'Invalid campaign update.'), false)
   const row = await transaction(async (tx) => {
-    const blast = await findBlast(tx, c.req.param('id'), true)
+    const blast = await findBlast(tx, c.req.param('id'), user.id, true)
     if (!blast) throw notFound(NOT_FOUND)
     if (blast.status !== 'draft') throw badRequest('Only drafts can be edited.')
     const changes: Record<string, unknown> = {}
@@ -159,7 +167,7 @@ emailBlasts.patch('/api/email-blasts/:id', requireAuth, async (c) => {
       if (values[key] !== undefined) changes[key] = values[key]
     }
     if (values.sender_account_id !== undefined) {
-      const sender = await findSenderAccount(tx, values.sender_account_id)
+      const sender = await findSenderAccount(tx, values.sender_account_id, user.id)
       changes.sender_account = sender.id
       changes.sender_name = sender.name
       changes.sender_email = sender.email
@@ -172,7 +180,7 @@ emailBlasts.patch('/api/email-blasts/:id', requireAuth, async (c) => {
 })
 
 emailBlasts.get('/api/email-blasts/:id/leads', requireAuth, async (c) => {
-  const blast = await findBlast(sql, c.req.param('id'))
+  const blast = await findBlast(sql, c.req.param('id'), currentUser(c).id)
   if (!blast) throw notFound(NOT_FOUND)
   try {
     const rows = await sql<EmailBlastLeadRow[]>`
@@ -185,17 +193,18 @@ emailBlasts.get('/api/email-blasts/:id/leads', requireAuth, async (c) => {
 })
 
 emailBlasts.patch('/api/email-blasts/:id/status', requireAuth, async (c) => {
+  const user = currentUser(c)
   const id = c.req.param('id')
   const message = 'Invalid status update.'
   const status = fields(await bindJSON(c, message), message).string('status')
   if (!(BLAST_STATUSES as readonly string[]).includes(status)) {
     throw badRequest('Status must be draft, sending, paused, completed, or failed.')
   }
-  if (status === 'paused') return c.json(emailBlastOutput(await pauseBlast(id)))
-  if (status === 'sending') return c.json(emailBlastOutput(await resumeBlast(id)))
+  if (status === 'paused') return c.json(emailBlastOutput(await pauseBlast(id, user.id)))
+  if (status === 'sending') return c.json(emailBlastOutput(await resumeBlast(id, user.id)))
 
   const row = await transaction(async (tx) => {
-    const blast = await findBlast(tx, id, true)
+    const blast = await findBlast(tx, id, user.id, true)
     if (!blast) throw notFound(NOT_FOUND)
     const [updated] = await tx<EmailBlastRow[]>`
       update public.email_blasts set status = ${status} where id = ${blast.id} returning *
@@ -207,7 +216,7 @@ emailBlasts.patch('/api/email-blasts/:id/status', requireAuth, async (c) => {
 })
 
 emailBlasts.delete('/api/email-blasts/:id', requireAuth, async (c) => {
-  const blast = await findBlast(sql, c.req.param('id'))
+  const blast = await findBlast(sql, c.req.param('id'), currentUser(c).id)
   if (!blast) throw notFound(NOT_FOUND)
   if (blast.status === 'sending') throw badRequest('Cannot delete a campaign that is currently sending. Pause it first.')
   try {
@@ -222,15 +231,16 @@ emailBlasts.delete('/api/email-blasts/:id', requireAuth, async (c) => {
 })
 
 emailBlasts.post('/api/email/campaigns/:id/recipients', requireAuth, async (c) => {
+  const user = currentUser(c)
   const id = c.req.param('id')
   const message = 'Invalid recipients request.'
   const selection = parseRecipientSelection(await bindJSON(c, message), message)
   if (typeof selection === 'string') throw badRequest(selection)
   const total = await transaction(async (tx) => {
-    const blast = await findBlast(tx, id, true)
+    const blast = await findBlast(tx, id, user.id, true)
     if (!blast) throw notFound(NOT_FOUND)
     if (blast.status !== 'draft') throw badRequest('Recipients can only be changed while the campaign is a draft.')
-    const contacts = dedupeByEmail(await selectedContacts(tx, selection))
+    const contacts = dedupeByEmail(await selectedContacts(tx, selection, user.id))
     await tx`delete from public.email_blast_leads where campaign = ${blast.id}`
     for (const chunk of chunks(contacts)) {
       const rows = chunk.map((contact) => ({ campaign: blast.id, lead: contact.id, name: contact.name, email: contact.email }))
@@ -243,16 +253,16 @@ emailBlasts.post('/api/email/campaigns/:id/recipients', requireAuth, async (c) =
 })
 
 emailBlasts.post('/api/email/campaigns/:id/pause', requireAuth, async (c) => {
-  return c.json(emailBlastOutput(await pauseBlast(c.req.param('id'))))
+  return c.json(emailBlastOutput(await pauseBlast(c.req.param('id'), currentUser(c).id)))
 })
 
 emailBlasts.post('/api/email/campaigns/:id/resume', requireAuth, async (c) => {
-  return c.json(emailBlastOutput(await resumeBlast(c.req.param('id'))))
+  return c.json(emailBlastOutput(await resumeBlast(c.req.param('id'), currentUser(c).id)))
 })
 
 emailBlasts.post('/api/email/campaigns/:id/test', requireAuth, async (c) => {
   const user = currentUser(c)
-  const blast = await findBlast(sql, c.req.param('id'))
+  const blast = await findBlast(sql, c.req.param('id'), user.id)
   if (!blast) throw notFound(NOT_FOUND)
   if (!blast.sender_account) throw badRequest('Choose a sender account for this campaign first.')
   const [first] = await sql<{ name: string; email: string; lead: string | null }[]>`
@@ -287,6 +297,7 @@ emailBlasts.post('/api/email/campaigns/:id/test', requireAuth, async (c) => {
 })
 
 emailBlasts.post('/api/email/send', requireAuth, async (c) => {
+  const user = currentUser(c)
   const message = 'Invalid send request.'
   const input = fields(await bindJSON(c, message), message)
   const campaignId = input.string('campaign_id').trim()
@@ -294,7 +305,7 @@ emailBlasts.post('/api/email/send', requireAuth, async (c) => {
   const rerun = input.bool('rerun') ?? false
 
   const result = await transaction(async (tx) => {
-    const blast = await findBlast(tx, campaignId, true)
+    const blast = await findBlast(tx, campaignId, user.id, true)
     if (!blast) throw notFound(NOT_FOUND)
     const [{ n: recipients, failed }] = await tx<{ n: number; failed: number }[]>`
       select count(*)::int as n, (count(*) filter (where failed))::int as failed

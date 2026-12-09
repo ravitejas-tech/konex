@@ -1,14 +1,24 @@
 {
+  "id": "/",
   "name": "Konex",
   "short_name": "Konex",
-  "description": "Lead, pipeline and outreach workspace",
-  "start_url": "/",
+  "description": "Send personal emails to your contacts in bulk, from your own Gmail.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/overview",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#1C1917",
-  "theme_color": "#1C1917",
+  "background_color": "#EDF3F0",
+  "theme_color": "#EDF3F0",
+  "categories": ["productivity", "business"],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New campaign", "url": "/campaigns/new", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Add contact", "url": "/contacts/new", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Contacts", "url": "/contacts", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

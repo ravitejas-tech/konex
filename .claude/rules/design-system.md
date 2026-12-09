@@ -75,7 +75,11 @@ Icons: `lucide-react`, stroke 2.2, 18–22px. No emoji in UI.
 
 - **Desktop (≥ `md`, 768px)**: keep the established layout. Left sidebar (`Sidebar`) with the five
   places, content area with `PageHeader` (title, subtitle, actions on the right), tables are fine
-  for long lists, forms can sit in a centred card (max-w-2xl).
+  for long lists. Use the width: `AppShell` caps content at 1600px; short forms sit in a centred
+  `max-w-5xl` with fields two or three to a row (`grid grid-cols-1 md:grid-cols-2`), editors and
+  the campaign flow use `max-w-7xl`, and review-style screens split into columns on `lg`. Always
+  start a grid with `grid-cols-1` so wide children (the editor toolbar) can't push it past the
+  screen on mobile.
 - **Mobile (< `md`)**: the canvas designs. No sidebar; the floating clay `MobileTabBar` at the
   bottom (Overview · Campaigns · Contacts · Templates · Settings). Lists become clay cards. Forms and
   flows hide the tab bar and put their main action in a sticky `ActionBar` at the bottom.

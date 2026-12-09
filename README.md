@@ -2,7 +2,8 @@
 
 Keeper of Network Email Execution: send personal emails in bulk from your own Gmail account.
 Contacts, templates, campaigns sent in batches (with pause and resume), Gmail email accounts,
-people, and an overview page. Everyone who can sign in has the same access.
+people, and an overview page. Each person's contacts, templates, campaigns, Gmail accounts and
+stats are their own; people can send each other contacts, which the receiver accepts or declines.
 
 The React frontend (`frontend/`) runs on hosted Supabase (`supabase/`): Postgres with row-level
 security, Supabase Auth (email + password), one Edge Function for custom API routes, and `pg_cron`
@@ -27,7 +28,9 @@ The browser reads and writes contacts (`leads`) and templates (`email_templates`
 PostgREST (CSV import included) and loads the overview with the `overview_stats` RPC. It may
 read campaigns, recipients, people and the non-secret columns of email accounts; every other write
 (campaigns, people, Gmail accounts) goes through the Edge Function at
-`<SUPABASE_URL>/functions/v1/api/...`. Policies allow any active person (`private.is_member()`).
+`<SUPABASE_URL>/functions/v1/api/...`. Every row has an `owner`; policies let an active person
+(`private.is_member()`) reach only their own rows. Contact sharing runs through the `share_contacts`,
+`accept_contact_share`, `decline_contact_share` and `cancel_contact_share` functions.
 
 ## Local development
 
@@ -73,8 +76,8 @@ Rules that are easy to miss:
 
 - New tables are not reachable through the Data API until you grant them: add
   `grant select, insert, update, delete on public.<table> to authenticated;` (only the operations its
-  policies allow) next to the table's RLS policies, using `(select private.is_member())` in the
-  policies. Secrets and job queues (`email_blast_jobs`, `gmail_oauth_states`, Gmail tokens) get no
+  policies allow) next to the table's RLS policies, using `owner = (select auth.uid()) and
+  (select private.is_member())` in the policies. Secrets and job queues (`email_blast_jobs`, `gmail_oauth_states`, Gmail tokens) get no
   browser access. The function connects as the database owner and is not affected.
 - The Edge Function's Postgres client runs with query pipelining off (`_shared/db.ts`). The
   transaction pooler stalls on pipelined queries from Edge Functions; keep it off.

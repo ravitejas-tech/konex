@@ -7,9 +7,13 @@ your own Gmail account. It is **not** a CRM. The whole product is:
 | --- | --- | --- |
 | Overview | Stats: emails sent, delivery rate, contacts, campaigns, weekly chart, things that need attention | `overview_stats()` RPC |
 | Campaigns | Write a message, pick contacts, send in batches, watch progress, pause/resume | `email_blasts`, `email_blast_leads`, `email_blast_jobs` |
-| Contacts | Name, email, phone, company; add one or import a CSV | `leads` |
+| Contacts | Name, email, phone, company; add one or import a CSV; send some to a teammate, who accepts or declines | `leads`, `contact_shares`, `contact_share_items` |
 | Templates | Reusable subject + HTML body with `{name}` `{company}` `{email}` `{phone}` `{sender_name}` | `email_templates` |
-| Settings | Email accounts (Gmail OAuth), People (everyone has the same access), change password | `sender_accounts`, `users` |
+| Settings | Email accounts (Gmail OAuth), People (anyone can add or deactivate people), change password | `sender_accounts`, `users` |
+
+Each person's data is their own: every row has an `owner`, and nobody sees another person's
+contacts, templates, campaigns, Gmail accounts or stats. Sharing copies contacts only after the
+receiver accepts.
 
 Do not add pipeline, proposals, marketing, analytics, roles or other CRM features back unless the
 user asks. Table names keep their old names (`leads`, `email_blasts`, …); the UI says Contacts,

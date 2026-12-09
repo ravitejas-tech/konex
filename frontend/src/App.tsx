@@ -17,6 +17,9 @@ const CampaignDetail = lazy(() => import('./pages/campaigns/CampaignDetail'))
 const Contacts = lazy(() => import('./pages/contacts/Contacts'))
 const ContactForm = lazy(() => import('./pages/contacts/ContactForm'))
 const ImportContacts = lazy(() => import('./pages/contacts/ImportContacts'))
+const Sharing = lazy(() => import('./pages/contacts/Sharing'))
+const ShareContacts = lazy(() => import('./pages/contacts/ShareContacts'))
+const ShareReview = lazy(() => import('./pages/contacts/ShareReview'))
 const Templates = lazy(() => import('./pages/templates/Templates'))
 const TemplateEditor = lazy(() => import('./pages/templates/TemplateEditor'))
 const Settings = lazy(() => import('./pages/settings/Settings'))
@@ -69,6 +72,9 @@ export default function App() {
                 <Route path="/contacts" element={<Contacts />} />
                 <Route path="/contacts/new" element={<ContactForm />} />
                 <Route path="/contacts/import" element={<ImportContacts />} />
+                <Route path="/contacts/sharing" element={<Sharing />} />
+                <Route path="/contacts/share" element={<ShareContacts />} />
+                <Route path="/contacts/shared/:id" element={<ShareReview />} />
                 <Route path="/contacts/:id" element={<ContactForm />} />
 
                 <Route path="/templates" element={<Templates />} />

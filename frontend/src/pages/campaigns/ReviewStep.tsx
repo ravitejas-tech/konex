@@ -153,85 +153,87 @@ export default function ReviewStep({ draft, values, recipients, contactsPath }: 
 
   return (
     <>
-      <Card variant="soft" className="flex flex-col py-1 md:py-1">
-        {[
-          ['Campaign', values.name],
-          ['From', fromEmail],
-          ['To', plural(recipients, 'contact')],
-        ].map(([label, value], index) => (
-          <div key={label} className={`flex justify-between gap-3 py-[11px] text-sm ${index < 2 ? 'border-b-2 border-muted' : ''}`}>
-            <span className="font-semibold text-muted-foreground">{label}</span>
-            <span className="min-w-0 truncate text-right font-extrabold">{value}</span>
+      <div className="grid grid-cols-1 gap-4 lg:grid-flow-row-dense lg:grid-cols-5 lg:items-start lg:gap-6">
+        <Card variant="soft" className="flex flex-col py-1 md:py-1 lg:col-span-2">
+          {[
+            ['Campaign', values.name],
+            ['From', fromEmail],
+            ['To', plural(recipients, 'contact')],
+          ].map(([label, value], index) => (
+            <div key={label} className={`flex justify-between gap-3 py-[11px] text-sm ${index < 2 ? 'border-b-2 border-muted' : ''}`}>
+              <span className="font-semibold text-muted-foreground">{label}</span>
+              <span className="min-w-0 truncate text-right font-extrabold">{value}</span>
+            </div>
+          ))}
+        </Card>
+
+        {account?.needs_reconnect && (
+          <div className="rounded-tile bg-tone-rose p-4 text-sm font-bold text-tone-rose-ink shadow-tile lg:col-span-2">
+            This Gmail account needs reconnecting before it can send.{' '}
+            <Link to="/settings/accounts" className="underline">Open Email accounts</Link>
           </div>
-        ))}
-      </Card>
-
-      {account?.needs_reconnect && (
-        <div className="rounded-tile bg-tone-rose p-4 text-sm font-bold text-tone-rose-ink shadow-tile">
-          This Gmail account needs reconnecting before it can send.{' '}
-          <Link to="/settings/accounts" className="underline">Open Email accounts</Link>
-        </div>
-      )}
-
-      <section className="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-clay-sm md:p-5" aria-label="Preview">
-        {preview.isPending ? (
-          <Skeleton rows={2} height={48} />
-        ) : !rendered ? (
-          <p className="text-sm text-muted-foreground">The preview isn't available right now.</p>
-        ) : (
-          <>
-            <span className="text-xs font-extrabold uppercase tracking-[.06em] text-primary">Preview for {rendered.name}</span>
-            <span className="text-[15px] font-extrabold leading-snug">{rendered.subject}</span>
-            <PreviewFrame html={rendered.body} />
-          </>
         )}
-      </section>
 
-      <section className="flex flex-col gap-2.5 rounded-[24px] bg-tone-sky px-4 py-3.5 text-tone-sky-ink shadow-tile" aria-label="Sending speed">
-        <div className="grid grid-cols-2 gap-2.5">
-          <TextField
-            label="Emails per batch"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={1000}
-            step={1}
-            value={batch}
-            onChange={(event) => setBatch(event.target.value)}
-            onBlur={() => saveBatching.mutate()}
-            error={batchError}
-            className="!h-[46px]"
-          />
-          <TextField
-            label="Minutes between"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={1440}
-            step="any"
-            value={wait}
-            onChange={(event) => setWait(event.target.value)}
-            onBlur={() => saveBatching.mutate()}
-            error={waitError}
-            className="!h-[46px]"
-          />
-        </div>
-        <p className="text-[13px] leading-snug">
-          {estimate.batches === 1 ? 'Goes out in one batch' : `Goes out in ${estimate.batches.toLocaleString()} batches`} and finishes in{' '}
-          {aboutDuration(estimate.minutes)}. Small batches keep Gmail happy.
-        </p>
-      </section>
+        <section className="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-clay-sm md:p-5 lg:col-span-3 lg:col-start-3 lg:row-span-4 lg:row-start-1" aria-label="Preview">
+          {preview.isPending ? (
+            <Skeleton rows={2} height={48} />
+          ) : !rendered ? (
+            <p className="text-sm text-muted-foreground">The preview isn't available right now.</p>
+          ) : (
+            <>
+              <span className="text-xs font-extrabold uppercase tracking-[.06em] text-primary">Preview for {rendered.name}</span>
+              <span className="text-[15px] font-extrabold leading-snug">{rendered.subject}</span>
+              <PreviewFrame html={rendered.body} />
+            </>
+          )}
+        </section>
 
-      <Button
-        variant="secondary"
-        icon={MailCheck}
-        onClick={() => test.mutate()}
-        disabled={test.isPending}
-        block
-        className="!h-[50px] !text-[15px] !text-primary"
-      >
-        {test.isPending ? 'Sending test…' : 'Send me a test email first'}
-      </Button>
+        <section className="flex flex-col gap-2.5 rounded-[24px] bg-tone-sky px-4 py-3.5 text-tone-sky-ink shadow-tile lg:col-span-2" aria-label="Sending speed">
+          <div className="grid grid-cols-2 gap-2.5">
+            <TextField
+              label="Emails per batch"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1000}
+              step={1}
+              value={batch}
+              onChange={(event) => setBatch(event.target.value)}
+              onBlur={() => saveBatching.mutate()}
+              error={batchError}
+              className="!h-[46px]"
+            />
+            <TextField
+              label="Minutes between"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={1440}
+              step="any"
+              value={wait}
+              onChange={(event) => setWait(event.target.value)}
+              onBlur={() => saveBatching.mutate()}
+              error={waitError}
+              className="!h-[46px]"
+            />
+          </div>
+          <p className="text-[13px] leading-snug">
+            {estimate.batches === 1 ? 'Goes out in one batch' : `Goes out in ${estimate.batches.toLocaleString()} batches`} and finishes in{' '}
+            {aboutDuration(estimate.minutes)}. Small batches keep Gmail happy.
+          </p>
+        </section>
+
+        <Button
+          variant="secondary"
+          icon={MailCheck}
+          onClick={() => test.mutate()}
+          disabled={test.isPending}
+          block
+          className="!h-[50px] !text-[15px] !text-primary lg:col-span-2"
+        >
+          {test.isPending ? 'Sending test…' : 'Send me a test email first'}
+        </Button>
+      </div>
 
       <ActionBar>
         <Button
