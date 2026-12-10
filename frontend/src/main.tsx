@@ -5,9 +5,11 @@ import { Toaster } from 'react-hot-toast'
 import App from './App'
 import './index.css'
 import { captureInstallPrompt, registerServiceWorker } from './lib/install'
+import { preventPageZoom } from './lib/zoom'
 
 captureInstallPrompt()
 registerServiceWorker()
+preventPageZoom()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },

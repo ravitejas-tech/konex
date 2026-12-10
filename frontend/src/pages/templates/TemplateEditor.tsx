@@ -106,7 +106,7 @@ function TemplateForm({ template, back }: { template?: Template; back: string })
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Card variant="soft" className="flex flex-col gap-4">
-          <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
             <TextField
               id="template-name"
               label="Template name"

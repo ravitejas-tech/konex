@@ -50,6 +50,11 @@ body {
   min-height: 100vh;
 }
 
+:where(html, body, body *) {
+  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+}
+
 select option {
   background-color: var(--card);
   color: var(--foreground);

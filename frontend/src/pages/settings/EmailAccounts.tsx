@@ -129,7 +129,7 @@ export default function EmailAccounts() {
         />
       ) : (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             {accounts.map((account) => {
               const testing = testMutation.isPending && testMutation.variables?.id === account.id
               const makingDefault = defaultMutation.isPending && defaultMutation.variables?.id === account.id

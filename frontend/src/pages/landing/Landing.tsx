@@ -516,7 +516,7 @@ function Progress() {
 function ShareAndInstall() {
   return (
     <section className="pb-16 md:pb-24">
-      <div className={clsx(WRAP, 'grid gap-6 md:grid-cols-2')}>
+      <div className={clsx(WRAP, 'grid grid-cols-1 gap-6 md:grid-cols-2')}>
         <div data-reveal="left" className="flex flex-col gap-[18px] rounded-[36px] bg-tone-peach p-[clamp(26px,4vw,44px)] shadow-tile">
           <Eyebrow className="bg-white/70 text-tone-peach-ink">Sharing</Eyebrow>
           <h2 className={clsx(H2, 'text-[clamp(28px,3vw,38px)]')}>Pass contacts to a teammate.</h2>

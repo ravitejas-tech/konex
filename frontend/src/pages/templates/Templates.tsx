@@ -115,7 +115,7 @@ export default function Templates() {
         aria-busy={templates.isFetching}
         className={clsx('flex flex-col gap-4 transition-opacity md:gap-5', templates.isPlaceholderData && 'opacity-60')}
       >
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.items.map((template) => (
             <li key={template.id}>
               <TemplateCard template={template} from={from} />

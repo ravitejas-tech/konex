@@ -215,7 +215,7 @@ export default function Overview() {
 
       <Segmented options={PERIODS} value={period} onChange={setPeriod} label="Period" className="md:max-w-md" />
 
-      <div className={clsx('grid gap-4 md:gap-6', hasSide && 'lg:grid-cols-5')}>
+      <div className={clsx('grid grid-cols-1 gap-4 md:gap-6', hasSide && 'lg:grid-cols-5')}>
         <div className={clsx(hasSide && 'lg:col-span-3')}>
           {stats ? (
             <SentChart period={statsPeriod} series={stats.series ?? []} stale={statsQuery.isPlaceholderData} />
