@@ -25,48 +25,48 @@ interface Feature {
 const FEATURES: Feature[] = [
   {
     icon: Mail,
-    title: 'From your own Gmail',
-    body: 'Emails go out from your address, so they land like a normal email and replies come straight back to your inbox.',
+    title: 'Sent from your own Gmail',
+    body: "Your emails come from your address, so people see your name, not some mailing service. When they write back, it lands in your inbox.",
     card: 'bg-tone-mint',
     blob: 'bg-tone-mint-strong text-white md:bg-tone-mint md:text-tone-mint-ink',
     ink: 'text-tone-mint-ink',
   },
   {
     icon: Braces,
-    title: 'Every email feels written for one',
-    body: 'Use {name}, {company}, {email}, {phone} and {sender_name} in the subject and body. Konex fills them in for each person.',
+    title: 'Addressed to each person',
+    body: 'Write it once and drop in {name} or {company} where they belong. Everyone gets their own copy with their details filled in.',
     card: 'bg-tone-butter',
     blob: 'bg-tone-butter-strong text-foreground md:bg-tone-butter md:text-tone-butter-ink',
     ink: 'text-tone-butter-ink',
   },
   {
     icon: Send,
-    title: 'Sends in gentle batches',
-    body: 'Choose how many emails go out at a time and how long to wait between batches. Pause and resume whenever you like.',
+    title: 'Goes out at an easy pace',
+    body: 'Konex sends a few emails at a time with a short wait in between, which keeps Gmail happy. Stop and pick it up again whenever you want.',
     card: 'bg-tone-sky',
     blob: 'bg-tone-sky-strong text-white md:bg-tone-sky md:text-tone-sky-ink',
     ink: 'text-tone-sky-ink',
   },
   {
     icon: Users,
-    title: 'Contacts in one tidy place',
-    body: 'Add people one at a time or import a CSV. Konex checks every row first and never adds the same email twice.',
+    title: 'Everyone you know, in one list',
+    body: "Add people as you meet them or bring in a spreadsheet. If someone's already on your list, Konex won't add them again.",
     card: 'bg-tone-peach',
     blob: 'bg-tone-peach-strong text-foreground md:bg-tone-peach md:text-tone-peach-ink',
     ink: 'text-tone-peach-ink',
   },
   {
     icon: Forward,
-    title: 'Share contacts with your team',
-    body: 'Send a list to a teammate with a note. They review it and accept, and only the new contacts are added to theirs.',
+    title: 'Pass people along to your team',
+    body: 'Met someone a colleague should know? Send them over with a note. Your teammate looks first and keeps only the ones they don\'t have.',
     card: 'bg-tone-pistachio',
     blob: 'bg-tone-pistachio-strong text-foreground md:bg-tone-pistachio md:text-tone-pistachio-ink',
     ink: 'text-tone-pistachio-ink',
   },
   {
     icon: Lock,
-    title: 'Your data stays yours',
-    body: 'Everyone has their own contacts, templates, campaigns and stats. Nobody sees yours unless you send it to them.',
+    title: 'Private to you',
+    body: 'Your contacts, messages and history are yours alone. Nobody else sees them unless you decide to share.',
     card: 'bg-tone-rose',
     blob: 'bg-tone-rose-strong text-foreground md:bg-tone-rose md:text-tone-rose-ink',
     ink: 'text-tone-rose-ink',
@@ -75,24 +75,24 @@ const FEATURES: Feature[] = [
 
 const STEPS = [
   {
-    title: 'Add your contacts',
-    body: 'Type them in or import a CSV with name, email, phone and company.',
+    title: 'Add the people you know',
+    body: 'Type them in as you meet them, or import a spreadsheet with names, emails, phone numbers and companies.',
     image: '/landing/step-contacts.webp',
     alt: 'The Contacts list with names and email addresses',
     card: 'bg-tone-peach',
     ink: 'text-tone-peach-ink',
   },
   {
-    title: 'Write it once',
-    body: 'Start from a template, add merge fields, and preview it exactly as one contact will see it.',
+    title: 'Write what you want to say',
+    body: 'Start from a message you saved before or from scratch, and see it exactly the way one person will before anything goes out.',
     image: '/landing/step-preview.webp',
     alt: 'An email previewed for one contact, with their name and company filled in',
     card: 'bg-tone-butter',
     ink: 'text-tone-butter-ink',
   },
   {
-    title: 'Send and watch',
-    body: 'Konex sends in batches and shows every email as it goes: sent, failed or waiting.',
+    title: 'Send it and see who got it',
+    body: "Konex sends your emails a few at a time and shows each one as it goes, so you know who's heard from you.",
     image: '/landing/step-progress.webp',
     alt: 'Campaign progress: 72% sent, with 84 sent, 2 failed and 34 waiting',
     card: 'bg-tone-mint',
@@ -103,25 +103,29 @@ const STEPS = [
 const PROGRESS_POINTS = [
   { icon: Pause, title: 'Pause and resume', body: 'Stop any time and carry on from the same place.', strong: 'Pause and resume', lead: 'without losing your place in the list.', blob: 'bg-tone-butter-strong text-foreground' },
   { icon: RotateCcw, title: 'Retry just the ones that failed', body: 'Nobody gets the same email twice.', strong: 'Retry just the ones that failed.', lead: 'Nobody gets the same email twice.', blob: 'bg-tone-rose-strong text-foreground' },
-  { icon: MailCheck, title: 'Send yourself a test', body: 'See exactly what lands before anyone else does.', strong: 'Send yourself a test', lead: 'first and see exactly what lands.', blob: 'bg-tone-sky-strong text-white' },
+  { icon: MailCheck, title: 'Send yourself a test', body: 'See exactly what lands before anyone else does.', strong: 'Send yourself a test', lead: "first, so you see exactly what they'll see.", blob: 'bg-tone-sky-strong text-white' },
 ]
 
 const FAQ = [
   {
     q: 'Do emails really come from my Gmail?',
-    a: 'Yes. You connect your Gmail once in Settings, and every campaign goes out from that address. Replies come back to your inbox like any other email.',
+    a: 'Yes. You connect your Gmail once in Settings, and everything you send goes out from that address. Replies come back to your inbox like any other email.',
   },
   {
     q: 'How many emails can I send?',
-    a: "Gmail's own daily sending limits still apply. Konex sends in batches with a wait between them, and you choose both, so you stay comfortably within them.",
+    a: "Gmail's daily limits still apply. Konex sends a few at a time with a wait in between, and you choose both, so you stay well inside them.",
   },
   {
     q: 'Who can see my contacts?',
-    a: 'Only you. Each person has their own contacts, templates, campaigns and stats. Contacts move to someone else only when you send them and they accept.',
+    a: 'Only you. Someone else gets one of your contacts only if you send it to them and they accept.',
+  },
+  {
+    q: 'Is this for newsletters or marketing?',
+    a: "No. It's for writing to people you've actually met or worked with: following up after an event, checking in with an old colleague, asking about work. Each email goes to one person, from you.",
   },
   {
     q: 'How do I get an account?',
-    a: 'Someone already using Konex adds you in Settings › People and gives you a first password. Then sign in and change it.',
+    a: 'Someone who already uses Konex adds you in Settings › People and gives you a first password. Sign in and change it.',
   },
   {
     q: 'Can I use it on my phone?',
@@ -240,12 +244,12 @@ function Hero() {
       <div className="flex flex-col gap-5 md:gap-6 lg:self-end">
         <Eyebrow className="bg-tone-mint text-tone-mint-ink shadow-tile">
           <Send size={16} strokeWidth={2.4} aria-hidden="true" />
-          Sends from your own Gmail
+          Email people from your own Gmail
         </Eyebrow>
         <h1 data-reveal="up" style={after(90)} className="font-display text-[clamp(42px,5vw,92px)] font-semibold leading-[1.03] tracking-[-0.02em]">
-          Bulk email that still feels{' '}
+          Stay in touch with the people you&rsquo;ve{' '}
           <span className="relative inline-block text-primary">
-            personal.
+            met.
             <svg aria-hidden="true" viewBox="0 0 300 24" preserveAspectRatio="none" className="absolute -bottom-[0.06em] left-0 h-[0.2em] w-[94%] overflow-visible text-accent">
               <path
                 d="M4 17C64 7 126 4 186 8s88 8 110 3"
@@ -261,8 +265,9 @@ function Hero() {
           </span>
         </h1>
         <p data-reveal="up" style={after(180)} className={clsx(LEAD, 'hidden max-w-[600px] md:block')}>
-          Write one message, pick who gets it, and Konex sends a one-to-one email to each contact from your Gmail, with their
-          name and company filled in. In small batches you control, so Gmail stays happy.
+          Someone you met at a meetup, a client from two jobs ago, the friend who said to keep them posted. Konex keeps them
+          in one place and helps you write to them from your own Gmail, whether that&rsquo;s three people or three hundred.
+          Each person gets an email addressed to them, and their replies come back to your inbox.
         </p>
       </div>
 
@@ -284,7 +289,7 @@ function Hero() {
             <span className="hidden md:inline lg:hidden xl:inline">See how it works</span>
           </a>
         </div>
-        <p className="text-sm text-muted-foreground">New here? Ask someone on your team to add you, then sign in with your work email.</p>
+        <p className="text-sm text-muted-foreground">New here? Someone who already uses Konex can add you. Then sign in with that email.</p>
       </div>
     </section>
   )
@@ -312,8 +317,8 @@ function Features() {
       <div className={clsx(WRAP, 'flex flex-col gap-8 md:gap-12')}>
         <div className="flex max-w-[820px] flex-col gap-3.5">
           <Eyebrow className="bg-tone-sky text-tone-sky-ink shadow-tile">Features</Eyebrow>
-          <h2 data-reveal="up" style={after(80)} className={H2}>Everything a personal email needs. Nothing a CRM adds.</h2>
-          <p data-reveal="up" style={after(160)} className={LEAD}>Konex does one job: getting your message to the right people, one email at a time, from your own address.</p>
+          <h2 data-reveal="up" style={after(80)} className={H2}>Made for keeping up with people.</h2>
+          <p data-reveal="up" style={after(160)} className={LEAD}>Your contacts and your messages live together, so writing to people you know takes a few minutes instead of an afternoon of copy and paste.</p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -376,7 +381,7 @@ function HowItWorks() {
     <section id="how" className={clsx(WRAP, 'flex scroll-mt-20 flex-col gap-8 py-16 md:gap-12 md:py-24 xl:py-28')}>
       <div className="flex max-w-[820px] flex-col gap-3.5">
         <Eyebrow className="bg-tone-peach text-tone-peach-ink shadow-tile">How it works</Eyebrow>
-        <h2 data-reveal="up" style={after(80)} className={H2}>Three steps from contact list to sent.</h2>
+        <h2 data-reveal="up" style={after(80)} className={H2}>Three steps to getting back in touch.</h2>
       </div>
 
       <ol className="hidden gap-[22px] md:grid md:grid-cols-2 lg:grid-cols-3">
@@ -455,8 +460,8 @@ function Progress() {
           </div>
           <div className="flex flex-[1_1_380px] flex-col gap-5">
             <Eyebrow delay={150} className="bg-tone-mint text-tone-mint-ink shadow-tile">Campaign progress</Eyebrow>
-            <h2 data-reveal="up" style={after(230)} className={H2}>Watch every email go out.</h2>
-            <p data-reveal="up" style={after(310)} className={LEAD}>No guessing whether it worked. Each contact shows as sent, failed or waiting, with the time it went.</p>
+            <h2 data-reveal="up" style={after(230)} className={H2}>Know who&rsquo;s heard from you.</h2>
+            <p data-reveal="up" style={after(310)} className={LEAD}>Everyone on your list shows as sent, waiting or not delivered, with the time it went. No wondering whether your email actually went out.</p>
             <ul className="flex flex-col gap-3.5">
               {PROGRESS_POINTS.map((point, index) => (
                 <li key={point.title} data-reveal="up" style={after(400 + index * 90)} className="flex items-start gap-3 text-base leading-normal">
@@ -474,8 +479,8 @@ function Progress() {
 
         <div className="flex flex-col gap-5 md:hidden">
           <Eyebrow className="bg-tone-mint text-tone-mint-ink shadow-tile">Campaign progress</Eyebrow>
-          <h2 data-reveal="up" style={after(80)} className={H2}>Watch every email go out.</h2>
-          <p data-reveal="up" style={after(160)} className={LEAD}>Each contact shows as sent, failed or waiting, with the time it went.</p>
+          <h2 data-reveal="up" style={after(80)} className={H2}>Know who&rsquo;s heard from you.</h2>
+          <p data-reveal="up" style={after(160)} className={LEAD}>Everyone on your list shows as sent, waiting or not delivered, with the time it went.</p>
           <div data-reveal="zoom" className="relative h-[400px] overflow-hidden rounded-[32px] bg-tone-mint shadow-tile">
             <span aria-hidden="true" className="absolute -left-12 -top-12 h-44 w-44 rounded-full bg-white/30" />
             <span aria-hidden="true" className="absolute -bottom-10 -right-10 h-36 w-36 rounded-full bg-tone-mint-strong/25" />
@@ -521,14 +526,14 @@ function ShareAndInstall() {
           <Eyebrow className="bg-white/70 text-tone-peach-ink">Sharing</Eyebrow>
           <h2 className={clsx(H2, 'text-[clamp(28px,3vw,38px)]')}>Pass contacts to a teammate.</h2>
           <p className={clsx(LEAD, 'text-tone-peach-ink')}>
-            Pick contacts, add a note and send. They review the list first, and accepting adds only the ones they don't already have.
+            Pick the people, add a note about who they are, and send. Your teammate looks through the list first and only adds the ones they don&rsquo;t already have.
           </p>
           <div data-reveal="zoom" style={after(300)} className="mt-1.5 flex flex-col gap-3 rounded-[24px] bg-card p-4 shadow-clay-sm" aria-label="Example of contacts sent to you">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-tone-mint text-sm font-extrabold shadow-blob">PS</span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <b className="text-[15px]">Priya Shah sent you 40 contacts</b>
-                <span className="text-[13px] text-muted-foreground">Leads from the Pune expo. Please follow up this week.</span>
+                <span className="text-[13px] text-muted-foreground">People I met at the Pune design meetup. Worth a hello this week.</span>
               </span>
             </div>
             <div className="flex gap-2.5" aria-hidden="true">
@@ -544,7 +549,7 @@ function ShareAndInstall() {
           <Eyebrow className="bg-white/70 text-tone-sky-ink">Install it</Eyebrow>
           <h2 className={clsx(H2, 'text-[clamp(28px,3vw,38px)]')}>On your phone and your desk.</h2>
           <p className={clsx(LEAD, 'text-tone-sky-ink')}>
-            Install Konex from your browser and it opens like any other app, with its own icon. Check on a campaign from anywhere.
+            Add Konex to your home screen or dock and it opens like any other app. Handy for saving someone&rsquo;s details right after you meet them.
           </p>
           <div className="mt-1.5 flex items-end gap-[18px]">
             <img src="/konex-logo.png" alt="The Konex app icon" width={96} height={96} data-reveal="pop" style={after(380)} className="float-a h-24 w-24 drop-shadow-[0_14px_22px_rgba(30,42,59,0.3)]" />
@@ -596,9 +601,9 @@ function ClosingBand() {
           <span aria-hidden="true" data-reveal="pop" style={after(300)} className="float-b absolute -right-8 -top-8 h-40 w-40 rounded-full bg-tone-mint-strong shadow-blob" />
           <span aria-hidden="true" data-reveal="pop" style={after(450)} className="float-a absolute -bottom-6 right-36 h-[70px] w-[70px] rotate-[14deg] rounded-[22px] bg-accent shadow-blob" />
           <div className="relative flex flex-[1_1_420px] flex-col gap-3.5">
-            <h2 className={clsx(H2, 'text-primary-foreground')}>Your contacts are waiting.</h2>
+            <h2 className={clsx(H2, 'text-primary-foreground')}>Who have you been meaning to email?</h2>
             <p className="text-lg leading-relaxed text-primary-foreground/90">
-              Sign in to pick up where you left off. New to Konex? Ask a teammate to add you.
+              Sign in and write to them today. New to Konex? Ask someone who uses it to add you.
             </p>
           </div>
           <ButtonLink

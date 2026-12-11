@@ -25,7 +25,7 @@ export default function DocumentTitle() {
   useEffect(() => {
     const match = TITLES.filter(([prefix]) => pathname === prefix || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`))
       .sort((a, b) => b[0].length - a[0].length)[0]
-    if (pathname === '/') document.title = 'Konex · Bulk email that still feels personal'
+    if (pathname === '/') document.title = 'Konex · Stay in touch with the people you’ve met'
     else document.title = match ? `${match[1]} · Konex` : 'Konex'
   }, [pathname])
   return null
