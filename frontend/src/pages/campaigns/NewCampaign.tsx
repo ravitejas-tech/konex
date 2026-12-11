@@ -23,7 +23,7 @@ const TITLES: Record<Step, string> = {
   review: 'Review and send',
 }
 
-const EMPTY: MessageValues = { name: '', senderId: '', subject: '', body: '' }
+const EMPTY: MessageValues = { name: '', senderId: '', subject: '', body: '', attachments: [] }
 
 function isStep(value: string | null): value is Step {
   return STEPS.includes(value as Step)
@@ -61,7 +61,13 @@ export default function NewCampaign() {
 
   useEffect(() => {
     if (!draft || formFor === draft.id) return
-    setValues({ name: draft.name, senderId: draft.sender_account ?? '', subject: draft.subject, body: draft.body_html })
+    setValues({
+      name: draft.name,
+      senderId: draft.sender_account ?? '',
+      subject: draft.subject,
+      body: draft.body_html,
+      attachments: draft.attachments,
+    })
     setFormFor(draft.id)
   }, [draft, formFor])
 

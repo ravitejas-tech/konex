@@ -1,5 +1,6 @@
 import { pbDate } from '../format.ts'
 import { badRequest } from '../http.ts'
+import { type AttachmentRef, parseAttachmentRefs, storedAttachments } from './attachments.ts'
 import { type Body, fields } from './bind.ts'
 
 export const BATCH_SIZE_DEFAULT = 100
@@ -27,6 +28,7 @@ export interface EmailBlastRow {
   sent_at: string
   error_message: string
   status_changed_at: Date | string | null
+  attachments?: unknown
 }
 
 export interface EmailBlastLeadRow {
@@ -56,6 +58,7 @@ export interface CampaignFields {
   sender_account_id?: string
   batch_size?: number
   delay_between_batches?: number
+  attachments?: AttachmentRef[]
 }
 
 const REQUIRED_FIELDS = 'Name, subject, body, and sender account are required.'
@@ -85,6 +88,8 @@ export function campaignFields(body: Body, creating: boolean): CampaignFields {
     if (delay < 0 || delay > 86400) throw badRequest('Batch delay must be between 0 and 86400 seconds.')
     out.delay_between_batches = delay
   }
+  const attachments = parseAttachmentRefs(body.attachments, creating ? 'Invalid campaign.' : 'Invalid campaign update.')
+  if (attachments !== undefined) out.attachments = attachments
   if (creating) {
     out.body_text ??= ''
     out.batch_size ??= BATCH_SIZE_DEFAULT
@@ -140,6 +145,7 @@ export function emailBlastOutput(row: EmailBlastRow): Record<string, unknown> {
   if (row.sent_at) out.sent_at = row.sent_at
   if (row.error_message) out.error_message = row.error_message
   if (row.status_changed_at) out.status_changed_at = pbDate(row.status_changed_at)
+  out.attachments = storedAttachments(row.attachments)
   return out
 }
 

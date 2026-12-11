@@ -36,7 +36,10 @@ function TemplateCard({ template, from }: { template: Template; from: string }) 
         {template.body_text && (
           <span className="hidden text-[13px] leading-snug text-muted-foreground md:line-clamp-2">{template.body_text}</span>
         )}
-        <span className="text-xs font-semibold text-muted-foreground">{editedLabel(template.updated)}</span>
+        <span className="text-xs font-semibold text-muted-foreground">
+          {editedLabel(template.updated)}
+          {template.attachments?.length ? ` · ${plural(template.attachments.length, 'file')} attached` : ''}
+        </span>
       </span>
     </Link>
   )

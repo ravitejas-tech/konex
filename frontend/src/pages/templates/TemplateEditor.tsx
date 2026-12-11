@@ -15,12 +15,13 @@ import {
   Skeleton,
   TextField,
 } from '../../components/ui'
+import AttachmentsField from '../../components/AttachmentsField'
 import EmailEditor from '../../components/EmailEditor'
 import { createTemplate, deleteTemplate, getTemplate, htmlToText, updateTemplate, type TemplateInput } from '../../api/templates'
 import { apiMessage } from '../../lib/apiMessage'
 import { confirmToast } from '../../lib/confirmToast'
 import { useAuthStore } from '../../store/auth'
-import type { Template } from '../../types'
+import type { Attachment, Template } from '../../types'
 
 type FieldErrors = Partial<Record<'name' | 'subject' | 'body', string>>
 
@@ -41,6 +42,8 @@ function TemplateForm({ template, back }: { template?: Template; back: string })
   const [name, setName] = useState(template?.name ?? '')
   const [subject, setSubject] = useState(template?.subject ?? '')
   const [body, setBody] = useState(template?.body_html ?? '')
+  const [attachments, setAttachments] = useState<Attachment[]>(template?.attachments ?? [])
+  const [uploading, setUploading] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
 
   const save = useMutation({
@@ -79,7 +82,7 @@ function TemplateForm({ template, back }: { template?: Template; back: string })
       return
     }
     if (next.body) return
-    save.mutate({ name: name.trim(), subject: subject.trim(), body_html: body, body_text: text })
+    save.mutate({ name: name.trim(), subject: subject.trim(), body_html: body, body_text: text, attachments })
   }
 
   const confirmDelete = () => {
@@ -150,11 +153,19 @@ function TemplateForm({ template, back }: { template?: Template; back: string })
             </div>
             {errors.body && <span role="alert" className="text-[13px] font-bold text-destructive">{errors.body}</span>}
           </div>
+
+          <AttachmentsField
+            value={attachments}
+            onChange={setAttachments}
+            onUploadingChange={setUploading}
+            tone="butter"
+            disabled={busy}
+          />
         </Card>
 
         <ActionBar>
-          <Button type="submit" size="lg" disabled={busy} className="w-full md:w-auto">
-            {save.isPending ? 'Saving…' : 'Save template'}
+          <Button type="submit" size="lg" disabled={busy || uploading} className="w-full md:w-auto">
+            {save.isPending ? 'Saving…' : uploading ? 'Uploading files…' : 'Save template'}
           </Button>
         </ActionBar>
       </form>

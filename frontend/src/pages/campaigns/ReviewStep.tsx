@@ -2,9 +2,10 @@ import { useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { MailCheck, Send, Users } from 'lucide-react'
+import { MailCheck, Paperclip, Send, Users } from 'lucide-react'
 import { ActionBar, Button, ButtonLink, Card, EmptyState, Skeleton, TextField } from '../../components/ui'
 import { listEmailAccounts } from '../../api/accounts'
+import { attachmentsSize, formatBytes } from '../../api/attachments'
 import { getContact } from '../../api/contacts'
 import {
   estimateSend, listRecipients, sendCampaign, sendTestEmail, updateCampaign, type CampaignDetail,
@@ -148,6 +149,15 @@ export default function ReviewStep({ draft, values, recipients, contactsPath }: 
     )
   }
 
+  const files = values.attachments
+  const summary: [string, string][] = [
+    ['Campaign', values.name],
+    ['From', fromEmail],
+    ['To', plural(recipients, 'contact')],
+  ]
+  if (files.length === 1) summary.push(['Attachment', files[0].name])
+  if (files.length > 1) summary.push(['Attachments', `${files.length} files · ${formatBytes(attachmentsSize(files))}`])
+
   const batchError = batchSize === null ? 'Use 1 to 1000.' : undefined
   const waitError = delay === null ? 'Use 0 to 1440.' : undefined
 
@@ -155,12 +165,8 @@ export default function ReviewStep({ draft, values, recipients, contactsPath }: 
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-flow-row-dense lg:grid-cols-5 lg:items-start lg:gap-6">
         <Card variant="soft" className="flex flex-col py-1 md:py-1 lg:col-span-2">
-          {[
-            ['Campaign', values.name],
-            ['From', fromEmail],
-            ['To', plural(recipients, 'contact')],
-          ].map(([label, value], index) => (
-            <div key={label} className={`flex justify-between gap-3 py-[11px] text-sm ${index < 2 ? 'border-b-2 border-muted' : ''}`}>
+          {summary.map(([label, value], index) => (
+            <div key={label} className={`flex justify-between gap-3 py-[11px] text-sm ${index < summary.length - 1 ? 'border-b-2 border-muted' : ''}`}>
               <span className="font-semibold text-muted-foreground">{label}</span>
               <span className="min-w-0 truncate text-right font-extrabold">{value}</span>
             </div>
@@ -184,6 +190,20 @@ export default function ReviewStep({ draft, values, recipients, contactsPath }: 
               <span className="text-xs font-extrabold uppercase tracking-[.06em] text-primary">Preview for {rendered.name}</span>
               <span className="text-[15px] font-extrabold leading-snug">{rendered.subject}</span>
               <PreviewFrame html={rendered.body} />
+              {files.length > 0 && (
+                <ul aria-label="Attachments" className="flex flex-wrap gap-2 border-t-2 border-muted pt-3">
+                  {files.map((file) => (
+                    <li
+                      key={file.path}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-[13px] font-bold shadow-clay-sm"
+                    >
+                      <Paperclip size={16} strokeWidth={2.2} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="truncate">{file.name}</span>
+                      <span className="shrink-0 font-semibold text-muted-foreground">{formatBytes(file.size)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
         </section>

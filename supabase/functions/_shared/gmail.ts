@@ -52,6 +52,25 @@ export async function sendGmailMessage(accessToken: string, raw: string, threadI
   return { id: String(sent.id ?? ''), threadId: String(sent.threadId ?? '') }
 }
 
+export async function sendGmailMime(accessToken: string, mime: string): Promise<{ id: string; threadId: string }> {
+  const response = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'message/rfc822' },
+    body: mime,
+    signal: AbortSignal.timeout(60_000),
+  })
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 4096).trim()
+    throw new Error(`Gmail API rejected message (HTTP ${response.status}): ${detail}`)
+  }
+  const sent = await response.json().catch(() => ({}))
+  return { id: String(sent.id ?? ''), threadId: String(sent.threadId ?? '') }
+}
+
+export async function sendGmail(accessToken: string, mime: string, hasAttachments: boolean): Promise<{ id: string; threadId: string }> {
+  return hasAttachments ? await sendGmailMime(accessToken, mime) : await sendGmailMessage(accessToken, base64URL(mime))
+}
+
 export function emailSafeFormat(template: string, variables: Record<string, string>): string {
   return template.replace(TEMPLATE_TOKEN, (match, token: string) => {
     for (const [key, value] of Object.entries(variables)) {
@@ -100,7 +119,52 @@ export interface MailAddress {
   email: string
 }
 
-export function buildEmailBlastMessage(
+export interface MailAttachment {
+  name: string
+  type: string
+  base64: string
+}
+
+const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i
+
+export function mailAttachment(name: string, type: string, content: Uint8Array): MailAttachment {
+  return { name, type, base64: base64Lines(content) }
+}
+
+function headerWord(value: string): string {
+  const clean = value.replace(/\p{Cc}/gu, ' ').trim() || 'attachment'
+  if (/^[\x20-\x7e]*$/.test(clean) && !/["\\]/.test(clean)) return clean
+  return `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode(clean)))}?=`
+}
+
+function boundary(kind: string): string {
+  return `konex-${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+}
+
+function bodyPart(bodyHTML: string, bodyText: string): string {
+  if (bodyText === '') {
+    return 'Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n' + base64Lines(bodyHTML)
+  }
+  const alt = boundary('alt')
+  let part = `Content-Type: multipart/alternative; boundary="${alt}"\r\n\r\n`
+  part += `--${alt}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
+  part += base64Lines(bodyText)
+  part += `--${alt}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
+  part += base64Lines(bodyHTML)
+  part += `--${alt}--\r\n`
+  return part
+}
+
+function attachmentPart(file: MailAttachment): string {
+  const type = MIME_TYPE.test(file.type) ? file.type.toLowerCase() : 'application/octet-stream'
+  const name = headerWord(file.name)
+  return `Content-Type: ${type}; name="${name}"\r\n` +
+    `Content-Disposition: attachment; filename="${name}"\r\n` +
+    'Content-Transfer-Encoding: base64\r\n\r\n' +
+    file.base64
+}
+
+export function buildEmailBlastMime(
   variables: Record<string, string>,
   subject: string,
   bodyHTML: string,
@@ -108,6 +172,7 @@ export function buildEmailBlastMessage(
   senderName: string,
   senderEmail: string,
   to?: MailAddress,
+  attachments: MailAttachment[] = [],
 ): string {
   const email = (to?.email ?? variables.email ?? '').trim()
   if (!isValidEmail(email)) throw new Error('invalid recipient email address')
@@ -124,18 +189,23 @@ export function buildEmailBlastMessage(
   message += `From: ${qEncode(senderName)} <${senderEmail}>\r\n`
   message += `Subject: ${qEncode(subject)}\r\n`
   message += 'MIME-Version: 1.0\r\n'
-  if (bodyText !== '') {
-    const boundary = `konex-alt-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-    message += `Content-Type: multipart/alternative; boundary="${boundary}"\r\n\r\n`
-    message += `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
-    message += base64Lines(bodyText)
-    message += `--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
-    message += base64Lines(bodyHTML)
-    message += `--${boundary}--\r\n`
-  } else {
-    message += 'Content-Type: text/html; charset=UTF-8\r\n'
-    message += 'Content-Transfer-Encoding: base64\r\n\r\n'
-    message += base64Lines(bodyHTML)
-  }
-  return base64URL(message)
+  if (attachments.length === 0) return message + bodyPart(bodyHTML, bodyText)
+  const mixed = boundary('mixed')
+  message += `Content-Type: multipart/mixed; boundary="${mixed}"\r\n\r\n`
+  message += `--${mixed}\r\n` + bodyPart(bodyHTML, bodyText)
+  for (const file of attachments) message += `--${mixed}\r\n` + attachmentPart(file)
+  message += `--${mixed}--\r\n`
+  return message
+}
+
+export function buildEmailBlastMessage(
+  variables: Record<string, string>,
+  subject: string,
+  bodyHTML: string,
+  bodyText: string,
+  senderName: string,
+  senderEmail: string,
+  to?: MailAddress,
+): string {
+  return base64URL(buildEmailBlastMime(variables, subject, bodyHTML, bodyText, senderName, senderEmail, to))
 }

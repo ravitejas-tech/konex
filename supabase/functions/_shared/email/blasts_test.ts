@@ -123,6 +123,7 @@ Deno.test('emailBlastOutput applies defaults and omits empty optional fields', (
     total_sent: 0,
     total_failed: 0,
     created: '2026-12-08 10:00:00.123Z',
+    attachments: [],
   })
   const failed = emailBlastOutput({
     ...blast,

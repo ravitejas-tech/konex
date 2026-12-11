@@ -16,12 +16,20 @@ export interface Contact {
   updated: string
 }
 
+export interface Attachment {
+  path: string
+  name: string
+  size: number
+  type: string
+}
+
 export interface Template {
   id: string
   name: string
   subject: string
   body_html: string
   body_text: string
+  attachments: Attachment[]
   created_by: string
   created: string
   updated: string
@@ -38,6 +46,7 @@ export interface Campaign {
   sender_name: string
   sender_email: string
   sender_account: string | null
+  attachments: Attachment[]
   status: CampaignStatus
   total_recipients: number
   total_sent: number

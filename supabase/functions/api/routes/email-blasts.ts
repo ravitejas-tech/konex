@@ -2,8 +2,10 @@ import { Hono } from 'hono'
 import { type AppEnv, currentUser, requireAuth } from '../../_shared/auth.ts'
 import { requireCronSecret, runInBackground } from '../../_shared/cron.ts'
 import { type Db, isUUID, sql, transaction } from '../../_shared/db.ts'
-import { buildEmailBlastMessage, sendGmailMessage } from '../../_shared/gmail.ts'
+import { buildEmailBlastMime, sendGmail } from '../../_shared/gmail.ts'
 import { ApiError, badRequest, internal, notFound } from '../../_shared/http.ts'
+import { resolveAttachments, storedAttachments } from '../../_shared/email/attachments.ts'
+import { downloadAttachments, removeUnusedAttachments } from '../../_shared/email/attachment-storage.ts'
 import { bindJSON, fields } from '../../_shared/email/bind.ts'
 import { contactVariables, runDueEmailBlasts } from '../../_shared/email/blast-worker.ts'
 import {
@@ -113,6 +115,7 @@ emailBlasts.post('/api/email-blasts', requireAuth, async (c) => {
   const user = currentUser(c)
   const values = campaignFields(await bindJSON(c, 'Invalid campaign.'), true)
   const sender = await findSenderAccount(sql, values.sender_account_id!, user.id)
+  const attachments = await resolveAttachments(sql, user.id, values.attachments ?? [])
   try {
     const [row] = await sql<EmailBlastRow[]>`
       insert into public.email_blasts ${sql({
@@ -131,6 +134,7 @@ emailBlasts.post('/api/email-blasts', requireAuth, async (c) => {
         total_failed: 0,
         created_by: user.username,
         owner: user.id,
+        attachments: sql.json(attachments),
       })}
       returning *
     `
@@ -171,6 +175,9 @@ emailBlasts.patch('/api/email-blasts/:id', requireAuth, async (c) => {
       changes.sender_account = sender.id
       changes.sender_name = sender.name
       changes.sender_email = sender.email
+    }
+    if (values.attachments !== undefined) {
+      changes.attachments = tx.json(await resolveAttachments(tx, user.id, values.attachments))
     }
     if (Object.keys(changes).length === 0) return blast
     const [updated] = await tx<EmailBlastRow[]>`update public.email_blasts set ${tx(changes)} where id = ${blast.id} returning *`
@@ -274,9 +281,12 @@ emailBlasts.post('/api/email/campaigns/:id/test', requireAuth, async (c) => {
   const token = await senderAccessToken(blast.sender_account).catch((err) => {
     throw senderTokenApiError(err)
   })
-  let raw: string
+  const files = await downloadAttachments(storedAttachments(blast.attachments)).catch((err) => {
+    throw new ApiError(502, "Couldn't load the attached files. Remove them and add them again.", {}, err)
+  })
+  let mime: string
   try {
-    raw = buildEmailBlastMessage(
+    mime = buildEmailBlastMime(
       variables,
       blast.subject,
       blast.body_html,
@@ -284,12 +294,13 @@ emailBlasts.post('/api/email/campaigns/:id/test', requireAuth, async (c) => {
       blast.sender_name,
       blast.sender_email,
       { name: user.name || user.username, email: user.email },
+      files,
     )
   } catch (err) {
     throw badRequest(`Could not build the test email: ${err instanceof Error ? err.message : String(err)}`)
   }
   try {
-    await sendGmailMessage(token.accessToken, raw)
+    await sendGmail(token.accessToken, mime, files.length > 0)
   } catch (err) {
     throw new ApiError(502, 'Gmail did not accept the test email.', {}, err)
   }
@@ -356,5 +367,13 @@ emailBlasts.post('/api/email/send', requireAuth, async (c) => {
 
 emailBlasts.post('/api/internal/cron/email-blasts', requireCronSecret, (c) => {
   runInBackground('email blast cron', () => runDueEmailBlasts())
+  return c.json({ ok: true }, 202)
+})
+
+emailBlasts.post('/api/internal/cron/attachments-cleanup', requireCronSecret, (c) => {
+  runInBackground('attachments cleanup', async () => {
+    const removed = await removeUnusedAttachments(sql)
+    if (removed > 0) console.log(`attachments cleanup removed ${removed} unused files`)
+  })
   return c.json({ ok: true }, 202)
 })

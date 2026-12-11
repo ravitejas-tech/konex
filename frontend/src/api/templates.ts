@@ -3,7 +3,7 @@ import type { Template } from '../types'
 import { createRecord, deleteRecord, escapeLike, getRecord, listRecordPage, listRecords, orFilterValue, updateRecord } from './records'
 import type { RecordPage } from './records'
 
-export type TemplateInput = Pick<Template, 'name' | 'subject' | 'body_html' | 'body_text'>
+export type TemplateInput = Pick<Template, 'name' | 'subject' | 'body_html' | 'body_text' | 'attachments'>
 
 export function listTemplates({ page, search = '' }: { page: number; search?: string }): Promise<RecordPage<Template>> {
   const term = search.trim()

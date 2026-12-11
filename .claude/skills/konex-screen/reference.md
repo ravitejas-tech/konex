@@ -67,6 +67,7 @@ Tones come from `src/lib/tones.ts`: `'sky' | 'peach' | 'butter' | 'mint' | 'rose
 | `contacts.ts` | `listContacts({page, search})`, `listContactIds(search)`, `countContacts(search)`, `getContact`, `createContact`, `updateContact`, `deleteContact`, `planCsvImport(file)`, `runCsvImport(plan)`, `EMAIL_PATTERN` |
 | `templates.ts` | `listTemplates({page, search})`, `listAllTemplates()`, `getTemplate`, `createTemplate(input, createdBy)`, `updateTemplate`, `deleteTemplate`, `htmlToText`, `MERGE_FIELDS`, `personalise(text, values)` |
 | `campaigns.ts` | `listCampaigns({page, status, search})`, `campaignCounts(search)`, `listSendingCampaigns()`, `getCampaign(id)` (Edge Function, has `next_batch_at`), `listRecipients(id, {page, filter})`, `listRecipientLeadIds(id)`, `createCampaign`, `updateCampaign` (drafts only), `setRecipients(id, leadIds)`, `sendCampaign`, `retryCampaign`, `pauseCampaign`, `resumeCampaign`, `sendTestEmail`, `deleteCampaign`, `campaignProgress`, `estimateSend` |
+| `attachments.ts` | `uploadAttachment(file)`, `attachmentRefs`, `attachmentsSize`, `formatBytes`, `blockedByGmail`, `MAX_ATTACHMENTS`, `MAX_ATTACHMENT_BYTES`; the form section is `src/components/AttachmentsField.tsx` |
 | `accounts.ts` | `listEmailAccounts`, `updateEmailAccount`, `deleteEmailAccount`, `gmailConnectUrl({name, isDefault, accountId})`, `testEmailAccount`, `GMAIL_ERRORS` |
 | `people.ts` | `listPeople`, `addPerson({name, email, password})`, `updatePerson`, `removePerson` |
 | `overview.ts` | `getOverviewStats(period)` |

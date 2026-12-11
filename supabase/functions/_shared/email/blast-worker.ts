@@ -1,5 +1,7 @@
 import { type Db, sql, transaction } from '../db.ts'
-import { buildEmailBlastMessage, sendGmailMessage } from '../gmail.ts'
+import { buildEmailBlastMime, type MailAttachment, sendGmail } from '../gmail.ts'
+import { downloadAttachments } from './attachment-storage.ts'
+import { storedAttachments } from './attachments.ts'
 import { BATCH_SIZE_DEFAULT, batchEnd, type ContactVariables, recipientVariables } from './blasts.ts'
 import { senderAccessToken, SenderTokenError } from './sender-token.ts'
 
@@ -32,6 +34,7 @@ interface Blast {
   sender_account: string | null
   batch_size: number
   delay_between_batches: number
+  attachments: unknown
 }
 
 interface Recipient {
@@ -115,7 +118,8 @@ async function runJob(job: Job, deadline: number): Promise<void> {
 
 async function sendJob(job: Job, deadline: number): Promise<void> {
   const [blast] = await sql<Blast[]>`
-    select id, status, subject, body_html, body_text, sender_name, sender_email, sender_account, batch_size, delay_between_batches
+    select id, status, subject, body_html, body_text, sender_name, sender_email, sender_account, batch_size, delay_between_batches,
+      attachments
     from public.email_blasts where id = ${job.blast}
   `
   if (blast?.status === 'paused') {
@@ -127,6 +131,9 @@ async function sendJob(job: Job, deadline: number): Promise<void> {
     return
   }
   const accessToken = await blastAccessToken(blast)
+  const files = await downloadAttachments(storedAttachments(blast.attachments)).catch((err) => {
+    throw new BlastFailure(messageOf(err))
+  })
   const batchSize = Math.trunc(blast.batch_size) > 0 ? Math.trunc(blast.batch_size) : BATCH_SIZE_DEFAULT
   const delaySeconds = Math.trunc(blast.delay_between_batches)
   const [{ total }] = await sql<{ total: number }[]>`
@@ -158,7 +165,7 @@ async function sendJob(job: Job, deadline: number): Promise<void> {
         await releaseJob(job, progress)
         return
       }
-      await deliver(blast, accessToken, recipient, job, progress)
+      await deliver(blast, accessToken, files, recipient, job, progress)
     }
     if (progress.index < end) continue
     await saveTotals(job)
@@ -195,20 +202,29 @@ async function stillSending(job: Job): Promise<boolean> {
   return row.status === 'sending'
 }
 
-async function deliver(blast: Blast, accessToken: string, recipient: Recipient, job: Job, progress: Progress): Promise<void> {
+async function deliver(
+  blast: Blast,
+  accessToken: string,
+  files: MailAttachment[],
+  recipient: Recipient,
+  job: Job,
+  progress: Progress,
+): Promise<void> {
   const variables = await contactVariables(sql, recipient)
   let ok = true
   let error = ''
   try {
-    const raw = buildEmailBlastMessage(
+    const mime = buildEmailBlastMime(
       variables,
       blast.subject,
       blast.body_html,
       blast.body_text,
       blast.sender_name,
       blast.sender_email,
+      undefined,
+      files,
     )
-    await sendGmailMessage(accessToken, raw)
+    await sendGmail(accessToken, mime, files.length > 0)
   } catch (err) {
     ok = false
     error = messageOf(err)

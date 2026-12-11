@@ -4,12 +4,14 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { ChevronRight, Link2 } from 'lucide-react'
 import { ActionBar, Button, Card, SelectField, Skeleton, TextField } from '../../components/ui'
+import AttachmentsField from '../../components/AttachmentsField'
 import EmailEditor from '../../components/EmailEditor'
 import { listEmailAccounts } from '../../api/accounts'
+import { attachmentRefs } from '../../api/attachments'
 import { createCampaign, updateCampaign, type CampaignInput } from '../../api/campaigns'
 import { htmlToText, listAllTemplates } from '../../api/templates'
 import { apiMessage } from '../../lib/apiMessage'
-import type { Campaign } from '../../types'
+import type { Attachment, Campaign } from '../../types'
 import { ErrorState } from './campaignUi'
 
 export interface MessageValues {
@@ -17,12 +19,13 @@ export interface MessageValues {
   senderId: string
   subject: string
   body: string
+  attachments: Attachment[]
 }
 
 export const DEFAULT_BATCH_SIZE = 25
 export const DEFAULT_WAIT_MINUTES = 5
 
-type Errors = Partial<Record<keyof MessageValues, string>>
+type Errors = Partial<Record<Exclude<keyof MessageValues, 'attachments'>, string>>
 
 function hasBody(html: string): boolean {
   return htmlToText(html).trim() !== '' || /<img\b/i.test(html)
@@ -47,6 +50,7 @@ interface MessageStepProps {
 export default function MessageStep({ values, onChange, draftId, onSaved }: MessageStepProps) {
   const [errors, setErrors] = useState<Errors>({})
   const [templateId, setTemplateId] = useState('')
+  const [uploading, setUploading] = useState(false)
   const messageLabel = useId()
 
   const accounts = useQuery({ queryKey: ['accounts'], queryFn: listEmailAccounts })
@@ -66,6 +70,7 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
         body_html: values.body,
         body_text: htmlToText(values.body),
         sender_account_id: values.senderId,
+        attachments: attachmentRefs(values.attachments),
       }
       if (draftId) return updateCampaign(draftId, input)
       return createCampaign({ ...input, batch_size: DEFAULT_BATCH_SIZE, delay_between_batches: DEFAULT_WAIT_MINUTES * 60 })
@@ -77,7 +82,7 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
   const update = (patch: Partial<MessageValues>) => {
     onChange(patch)
     const cleared = { ...errors }
-    for (const key of Object.keys(patch) as Array<keyof MessageValues>) delete cleared[key]
+    for (const key of Object.keys(patch) as Array<keyof Errors>) delete cleared[key]
     setErrors(cleared)
   }
 
@@ -94,7 +99,7 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
   const applyTemplate = (id: string) => {
     setTemplateId(id)
     const template = templates.data?.find((item) => item.id === id)
-    if (template) update({ subject: template.subject, body: template.body_html })
+    if (template) update({ subject: template.subject, body: template.body_html, attachments: template.attachments ?? [] })
   }
 
   if (accounts.isPending) return <Skeleton rows={4} height={84} />
@@ -191,11 +196,21 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
           </div>
           {errors.body && <span className="text-[13px] font-bold text-destructive">{errors.body}</span>}
         </div>
+
+        <div className="md:col-span-2">
+          <AttachmentsField
+            value={values.attachments}
+            onChange={(attachments) => onChange({ attachments })}
+            onUploadingChange={setUploading}
+            tone="sky"
+            disabled={save.isPending}
+          />
+        </div>
       </Card>
 
       <ActionBar>
-        <Button size="lg" iconRight={ChevronRight} onClick={next} disabled={save.isPending} className="flex-1 md:flex-none">
-          {save.isPending ? 'Saving…' : 'Next: pick contacts'}
+        <Button size="lg" iconRight={ChevronRight} onClick={next} disabled={save.isPending || uploading} className="flex-1 md:flex-none">
+          {save.isPending ? 'Saving…' : uploading ? 'Uploading files…' : 'Next: pick contacts'}
         </Button>
       </ActionBar>
     </>

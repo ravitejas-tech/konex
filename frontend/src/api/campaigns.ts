@@ -1,6 +1,6 @@
 import api from './client'
 import { PAGE_SIZE } from '../lib/paging'
-import type { Campaign, CampaignRecipient, CampaignStatus } from '../types'
+import type { Attachment, Campaign, CampaignRecipient, CampaignStatus } from '../types'
 import { countRecords, escapeLike, getRecord, listRecordPage, listRecords, orFilterValue } from './records'
 import type { QueryFilter, RecordPage } from './records'
 
@@ -12,6 +12,7 @@ export interface CampaignInput {
   body_html: string
   body_text: string
   sender_account_id: string
+  attachments?: Pick<Attachment, 'path' | 'name'>[]
   batch_size?: number
   delay_between_batches?: number
 }
@@ -67,7 +68,7 @@ export function getCampaignRecord(id: string): Promise<Campaign> {
 
 export async function getCampaign(id: string): Promise<CampaignDetail> {
   const { data } = await api.get<CampaignDetail & { sender_account_id?: string }>(`/email-blasts/${encodeURIComponent(id)}`)
-  return { ...data, sender_account: data.sender_account_id ?? data.sender_account ?? null }
+  return { ...data, sender_account: data.sender_account_id ?? data.sender_account ?? null, attachments: data.attachments ?? [] }
 }
 
 export type RecipientFilter = 'all' | 'sent' | 'failed' | 'waiting'

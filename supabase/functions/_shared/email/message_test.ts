@@ -1,5 +1,12 @@
 import { assert, assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { buildEmailBlastMessage, emailSafeFormat, GmailTokenError, refreshGmailAccessToken } from '../gmail.ts'
+import {
+  buildEmailBlastMessage,
+  buildEmailBlastMime,
+  emailSafeFormat,
+  GmailTokenError,
+  mailAttachment,
+  refreshGmailAccessToken,
+} from '../gmail.ts'
 
 function decode(raw: string): string {
   return new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))
@@ -51,6 +58,41 @@ Deno.test('buildEmailBlastMessage can address a test copy to someone else', () =
   assertStringIncludes(decoded, 'To: Grace <grace@example.com>')
   assertStringIncludes(decoded, 'Subject: Hello Ada')
   assertStringIncludes(decodedBodies(decoded), '<p>ada@example.com at Acme</p>')
+})
+
+Deno.test('buildEmailBlastMime wraps the message and its files in multipart/mixed', () => {
+  const mime = buildEmailBlastMime(
+    { name: 'Ada', email: 'ada@example.com' },
+    'Hello {name}',
+    '<p>Hi {name}</p>',
+    'Hi {name}',
+    'Konex',
+    'team@example.com',
+    undefined,
+    [
+      mailAttachment('brochure.pdf', 'application/pdf', new TextEncoder().encode('%PDF-1.4')),
+      mailAttachment('Prix "été".txt', 'text/plain\r\nX-Evil: 1', new TextEncoder().encode('bonjour')),
+    ],
+  )
+  const mixed = mime.match(/Content-Type: multipart\/mixed; boundary="([^"]+)"/)?.[1]
+  assert(mixed)
+  const parts = mime.split(`--${mixed}`)
+  assertEquals(parts.length, 5)
+  assertStringIncludes(parts[1], 'multipart/alternative')
+  assertStringIncludes(parts[2], 'Content-Type: application/pdf; name="brochure.pdf"')
+  assertStringIncludes(parts[2], 'Content-Disposition: attachment; filename="brochure.pdf"')
+  assertStringIncludes(decodedBodies(parts[2]), '%PDF-1.4')
+  const encoded = `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode('Prix "été".txt')))}?=`
+  assertStringIncludes(parts[3], `Content-Type: application/octet-stream; name="${encoded}"`)
+  assert(!parts[3].includes('X-Evil'))
+  assertEquals(parts[4], '--\r\n')
+})
+
+Deno.test('buildEmailBlastMime without files matches the plain message', () => {
+  const args = [{ name: 'Ada', email: 'ada@example.com' }, 'Hi', '<p>Hi</p>', '', 'Konex', 'team@example.com'] as const
+  const mime = buildEmailBlastMime({ ...args[0] }, args[1], args[2], args[3], args[4], args[5])
+  assert(!mime.includes('multipart/mixed'))
+  assertEquals(mime, decode(buildEmailBlastMessage({ ...args[0] }, args[1], args[2], args[3], args[4], args[5])))
 })
 
 async function withTokenResponse(status: number, body: unknown, run: () => Promise<void>) {

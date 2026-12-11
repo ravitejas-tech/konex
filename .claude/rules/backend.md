@@ -22,7 +22,13 @@ paths:
   `UNSAFE_TRANSACTION`, so the helper runs BEGIN/COMMIT on a reserved connection instead.
   Check ids with `isUUID` before querying.
 - The function connects as the database owner and bypasses RLS, so enforce access in code.
-- Gmail: `_shared/gmail.ts` (token refresh, MIME building, sending). Never log tokens.
+- Gmail: `_shared/gmail.ts` (token refresh, MIME building, sending). Never log tokens. Messages
+  with attachments go through the upload endpoint (`sendGmail` picks it).
+- Attachments: private Storage bucket `attachments`, files at `<owner id>/<uuid>/<name>`, listed
+  on `email_templates.attachments` and `email_blasts.attachments` as `[{path, name, size, type}]`.
+  The browser uploads; campaign routes check each path against `storage.objects`
+  (`_shared/email/attachments.ts`); the worker downloads them (`attachment-storage.ts`). Files
+  nothing points at are removed daily by `attachments-cleanup`; Storage refuses direct SQL deletes.
 
 ## Database changes
 
