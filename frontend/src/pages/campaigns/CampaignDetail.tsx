@@ -88,7 +88,7 @@ export default function CampaignDetail() {
     queryKey: ['campaigns', 'recipients', id, filter, page],
     queryFn: () => listRecipients(id, { page, filter }),
     placeholderData: keepPreviousData,
-    enabled: !!campaign && campaign.status !== 'draft',
+    enabled: campaign?.status !== 'draft',
     refetchInterval: sending ? 3_000 : false,
   })
 

@@ -12,3 +12,4 @@ export const supabase = createClient(supabaseUrl, publishableKey, {
 })
 
 export const functionsBaseUrl = `${supabaseUrl}/functions/v1/api`
+export const functionsRegion = import.meta.env.VITE_SUPABASE_FUNCTIONS_REGION || 'ap-southeast-2'

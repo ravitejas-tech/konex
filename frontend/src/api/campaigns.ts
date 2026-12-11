@@ -1,7 +1,7 @@
 import api from './client'
 import { PAGE_SIZE } from '../lib/paging'
 import type { Attachment, Campaign, CampaignRecipient, CampaignStatus } from '../types'
-import { countRecords, escapeLike, getRecord, listRecordPage, listRecords, orFilterValue } from './records'
+import { escapeLike, getRecord, listRecordPage, listRecords, orFilterValue } from './records'
 import type { QueryFilter, RecordPage } from './records'
 
 export type CampaignFilter = 'all' | CampaignStatus
@@ -48,13 +48,12 @@ export function listCampaigns({ page, status = 'all', search = '', perPage = PAG
 }
 
 export async function campaignCounts(search = ''): Promise<Record<CampaignFilter, number>> {
-  const statuses: CampaignStatus[] = ['sending', 'paused', 'draft', 'completed', 'failed']
-  const counts = await Promise.all(statuses.map((status) => countRecords('email_blasts', campaignFilter(status, search))))
-  const out = { all: 0 } as Record<CampaignFilter, number>
-  statuses.forEach((status, i) => {
-    out[status] = counts[i]
-    out.all += counts[i]
+  const rows = await listRecords<{ status: CampaignStatus }>('email_blasts', {
+    select: 'status',
+    filter: campaignFilter('all', search),
   })
+  const out: Record<CampaignFilter, number> = { all: rows.length, sending: 0, paused: 0, draft: 0, completed: 0, failed: 0 }
+  for (const row of rows) if (row.status in out) out[row.status]++
   return out
 }
 
@@ -62,8 +61,9 @@ export function listSendingCampaigns(): Promise<Campaign[]> {
   return listRecords<Campaign>('email_blasts', { sort: '-created', filter: (q) => q.in('status', ['sending', 'paused']) })
 }
 
-export function getCampaignRecord(id: string): Promise<Campaign> {
-  return getRecord<Campaign>('email_blasts', id)
+export async function getCampaignRecord(id: string): Promise<Campaign> {
+  const row = await getRecord<Campaign>('email_blasts', id)
+  return { ...row, attachments: row.attachments ?? [] }
 }
 
 export async function getCampaign(id: string): Promise<CampaignDetail> {

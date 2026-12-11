@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { functionsBaseUrl, supabase } from '../lib/supabase'
+import { functionsBaseUrl, functionsRegion, supabase } from '../lib/supabase'
 import { useAuthStore } from '../store/auth'
 
 const api = axios.create({
@@ -7,6 +7,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use(async (config) => {
+  config.params = { ...config.params, forceFunctionRegion: functionsRegion }
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
   if (token) {

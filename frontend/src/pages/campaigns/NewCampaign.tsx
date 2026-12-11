@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trash2 } from 'lucide-react'
 import { IconButton, PageHeader, Skeleton, Stepper } from '../../components/ui'
-import { deleteCampaign, getCampaign, listRecipientLeadIds } from '../../api/campaigns'
+import { deleteCampaign, getCampaignRecord, listRecipientLeadIds } from '../../api/campaigns'
 import { apiMessage } from '../../lib/apiMessage'
 import { confirmToast } from '../../lib/confirmToast'
 import type { Campaign } from '../../types'
@@ -47,8 +47,8 @@ export default function NewCampaign() {
   const [recipientCount, setRecipientCount] = useState<number | null>(null)
 
   const draftQuery = useQuery({
-    queryKey: ['campaigns', 'detail', draftId],
-    queryFn: () => getCampaign(draftId!),
+    queryKey: ['campaigns', 'draft', draftId],
+    queryFn: () => getCampaignRecord(draftId!),
     enabled: !!draftId,
   })
   const draft = draftQuery.data && draftQuery.data.id === draftId ? draftQuery.data : undefined
@@ -113,7 +113,7 @@ export default function NewCampaign() {
     onSuccess: () => {
       toast.success('Draft deleted')
       navigate('/campaigns', { replace: true })
-      queryClient.removeQueries({ queryKey: ['campaigns', 'detail', draftId] })
+      queryClient.removeQueries({ queryKey: ['campaigns', 'draft', draftId] })
       void queryClient.invalidateQueries({ queryKey: ['campaigns'] })
     },
     onError: (error) => toast.error(apiMessage(error, "Couldn't delete the draft.")),

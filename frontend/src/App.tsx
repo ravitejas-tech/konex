@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -8,25 +8,41 @@ import { refreshAuthenticatedUser } from './api/auth'
 import { supabase } from './lib/supabase'
 import { useAuthStore } from './store/auth'
 
+const appPages: Array<() => Promise<unknown>> = []
+function appPage<T extends ComponentType>(load: () => Promise<{ default: T }>) {
+  appPages.push(load)
+  return lazy(load)
+}
+
+function preloadAppPages(): () => void {
+  const run = () => appPages.forEach((load) => void load().catch(() => undefined))
+  if (typeof window.requestIdleCallback === 'function') {
+    const handle = window.requestIdleCallback(run, { timeout: 4000 })
+    return () => window.cancelIdleCallback(handle)
+  }
+  const handle = window.setTimeout(run, 2000)
+  return () => window.clearTimeout(handle)
+}
+
 const Landing = lazy(() => import('./pages/landing/Landing'))
 const Login = lazy(() => import('./pages/Login'))
-const NotFound = lazy(() => import('./pages/NotFound'))
-const Overview = lazy(() => import('./pages/overview/Overview'))
-const Campaigns = lazy(() => import('./pages/campaigns/Campaigns'))
-const NewCampaign = lazy(() => import('./pages/campaigns/NewCampaign'))
-const CampaignDetail = lazy(() => import('./pages/campaigns/CampaignDetail'))
-const Contacts = lazy(() => import('./pages/contacts/Contacts'))
-const ContactForm = lazy(() => import('./pages/contacts/ContactForm'))
-const ImportContacts = lazy(() => import('./pages/contacts/ImportContacts'))
-const Sharing = lazy(() => import('./pages/contacts/Sharing'))
-const ShareContacts = lazy(() => import('./pages/contacts/ShareContacts'))
-const ShareReview = lazy(() => import('./pages/contacts/ShareReview'))
-const Templates = lazy(() => import('./pages/templates/Templates'))
-const TemplateEditor = lazy(() => import('./pages/templates/TemplateEditor'))
-const Settings = lazy(() => import('./pages/settings/Settings'))
-const EmailAccounts = lazy(() => import('./pages/settings/EmailAccounts'))
-const People = lazy(() => import('./pages/settings/People'))
-const ChangePassword = lazy(() => import('./pages/settings/ChangePassword'))
+const NotFound = appPage(() => import('./pages/NotFound'))
+const Overview = appPage(() => import('./pages/overview/Overview'))
+const Campaigns = appPage(() => import('./pages/campaigns/Campaigns'))
+const NewCampaign = appPage(() => import('./pages/campaigns/NewCampaign'))
+const CampaignDetail = appPage(() => import('./pages/campaigns/CampaignDetail'))
+const Contacts = appPage(() => import('./pages/contacts/Contacts'))
+const ContactForm = appPage(() => import('./pages/contacts/ContactForm'))
+const ImportContacts = appPage(() => import('./pages/contacts/ImportContacts'))
+const Sharing = appPage(() => import('./pages/contacts/Sharing'))
+const ShareContacts = appPage(() => import('./pages/contacts/ShareContacts'))
+const ShareReview = appPage(() => import('./pages/contacts/ShareReview'))
+const Templates = appPage(() => import('./pages/templates/Templates'))
+const TemplateEditor = appPage(() => import('./pages/templates/TemplateEditor'))
+const Settings = appPage(() => import('./pages/settings/Settings'))
+const EmailAccounts = appPage(() => import('./pages/settings/EmailAccounts'))
+const People = appPage(() => import('./pages/settings/People'))
+const ChangePassword = appPage(() => import('./pages/settings/ChangePassword'))
 
 function KeepQueryRedirect({ to }: { to: string }) {
   const { search } = useLocation()
@@ -38,6 +54,8 @@ export default function App() {
   const setAuth = useAuthStore((state) => state.setAuth)
   const setToken = useAuthStore((state) => state.setToken)
   const logout = useAuthStore((state) => state.logout)
+
+  useEffect(() => (hasToken ? preloadAppPages() : undefined), [hasToken])
 
   useEffect(() => {
     if (!hasToken) return

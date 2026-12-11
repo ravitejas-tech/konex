@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { ChevronRight, Link2 } from 'lucide-react'
-import { ActionBar, Button, Card, SelectField, Skeleton, TextField } from '../../components/ui'
+import { ActionBar, Button, Card, SelectField, TextField } from '../../components/ui'
 import AttachmentsField from '../../components/AttachmentsField'
 import EmailEditor from '../../components/EmailEditor'
 import { listEmailAccounts } from '../../api/accounts'
@@ -102,12 +102,11 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
     if (template) update({ subject: template.subject, body: template.body_html, attachments: template.attachments ?? [] })
   }
 
-  if (accounts.isPending) return <Skeleton rows={4} height={84} />
   if (accounts.isError) {
     return <ErrorState title="Couldn't load your email accounts" error={accounts.error} onRetry={() => accounts.refetch()} retrying={accounts.isFetching} />
   }
 
-  const accountList = accounts.data
+  const accountList = accounts.data ?? []
   const selected = accountList.find((account) => account.id === values.senderId)
   const templateList = templates.data ?? []
 
@@ -123,7 +122,11 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
           autoComplete="off"
         />
 
-        {accountList.length === 0 ? (
+        {accounts.isPending ? (
+          <SelectField label="Send from" value="" disabled onChange={() => undefined}>
+            <option value="">Loading your Gmail accounts…</option>
+          </SelectField>
+        ) : accountList.length === 0 ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-bold">Send from</span>
             <div className="flex flex-col gap-3 rounded-tile bg-tone-sky p-4 text-tone-sky-ink shadow-tile sm:flex-row sm:items-center">
@@ -209,7 +212,7 @@ export default function MessageStep({ values, onChange, draftId, onSaved }: Mess
       </Card>
 
       <ActionBar>
-        <Button size="lg" iconRight={ChevronRight} onClick={next} disabled={save.isPending || uploading} className="flex-1 md:flex-none">
+        <Button size="lg" iconRight={ChevronRight} onClick={next} disabled={save.isPending || uploading || accounts.isPending} className="flex-1 md:flex-none">
           {save.isPending ? 'Saving…' : uploading ? 'Uploading files…' : 'Next: pick contacts'}
         </Button>
       </ActionBar>
