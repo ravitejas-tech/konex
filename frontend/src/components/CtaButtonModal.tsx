@@ -65,8 +65,8 @@ export default function CtaButtonModal({ show, onClose, onInsert, initialBg = '#
       title="Add a button"
       footer={
         <>
-          <Button variant="secondary" block onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={formId} block>Add button</Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" form={formId} className="flex-1">Add button</Button>
         </>
       }
     >

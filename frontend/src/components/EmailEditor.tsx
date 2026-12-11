@@ -132,8 +132,8 @@ function LinkSheet({
       title="Add a link"
       footer={
         <>
-          <Button variant="secondary" block onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={formId} block>Add link</Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" form={formId} className="flex-1">Add link</Button>
         </>
       }
     >

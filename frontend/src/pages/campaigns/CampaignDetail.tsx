@@ -239,7 +239,7 @@ export default function CampaignDetail() {
           )}
         </div>
         {c.status === 'failed' && c.error_message && (
-          <div className="rounded-tile bg-tone-rose px-4 py-3 text-sm font-bold text-tone-rose-ink shadow-tile">
+          <div className="rounded-tile bg-tone-rose px-4 py-3 text-sm font-bold text-tone-rose-ink shadow-tile [overflow-wrap:anywhere]">
             {c.error_message}
             {reconnectHint && (
               <>
@@ -272,7 +272,7 @@ export default function CampaignDetail() {
         />
       ) : (
         <>
-          <Card padded={false} className="flex flex-col px-4 py-0.5 md:hidden">
+          <Card padded={false} className="flex flex-col px-4 py-0.5 lg:hidden">
             <ul className="flex flex-col divide-y-2 divide-muted">
               {rows.map((row) => (
                 <li key={row.id} className="flex items-center gap-3 py-[11px]">
@@ -289,7 +289,7 @@ export default function CampaignDetail() {
             </ul>
           </Card>
 
-          <Card padded={false} className="hidden overflow-hidden md:block">
+          <Card padded={false} className="hidden overflow-hidden lg:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">

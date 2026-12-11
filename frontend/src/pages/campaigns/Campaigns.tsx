@@ -81,7 +81,7 @@ function CampaignCard({ campaign }: { campaign: CampaignRow }) {
 function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
   const navigate = useNavigate()
   return (
-    <Card padded={false} className="hidden overflow-hidden md:block">
+    <Card padded={false} className="hidden overflow-hidden lg:block">
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
@@ -279,7 +279,7 @@ export default function Campaigns() {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-3 md:hidden">
+          <div className="flex flex-col gap-3 lg:hidden">
             {items.map((campaign) => (
               <CampaignCard key={campaign.id} campaign={campaign} />
             ))}

@@ -15,16 +15,16 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, back, close, actions }: PageHeaderProps) {
   return (
-    <header className="flex items-center gap-3">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {back && <IconLink to={back} icon={ArrowLeft} label="Back" />}
       {close && <IconLink to={close} icon={X} label="Close" />}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h1 className={clsx('truncate font-display font-semibold leading-tight', back || close ? 'text-[22px]' : 'text-[26px] md:text-[28px]')}>
+      <div className="flex min-w-[6.5rem] flex-1 flex-col gap-0.5">
+        <h1 className={clsx('truncate font-display font-semibold leading-tight', back || close ? 'text-[22px]' : 'text-[24px] min-[360px]:text-[26px] md:text-[28px]')}>
           {title}
         </h1>
         {subtitle && <p className="truncate text-[13px] text-muted-foreground md:text-sm">{subtitle}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
   )
 }
@@ -147,7 +147,7 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
           <IconButton icon={X} label="Close" onClick={onClose} className="hidden md:inline-flex" />
         </div>
         {children}
-        {footer && <div className="flex gap-3 pt-1">{footer}</div>}
+        {footer && <div className="flex flex-wrap gap-3 pt-1">{footer}</div>}
       </div>
     </div>
   )

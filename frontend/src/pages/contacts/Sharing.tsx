@@ -180,7 +180,7 @@ function ReceivedTab({ actions }: { actions: ShareActions }) {
         <section aria-labelledby="sharing-earlier" className="flex flex-col gap-3">
           <h2 id="sharing-earlier" className={clsx(SECTION_LABEL, waiting.length > 0 && 'mt-1')}>Earlier</h2>
           <PagedList data={past} stale={history.isPlaceholderData} busy={history.isFetching} page={page} onPageChange={changePage}>
-            <ul className="flex flex-col gap-2.5 md:hidden">
+            <ul className="flex flex-col gap-2.5 lg:hidden">
               {past.items.map((share) => (
                 <li key={share.id}>
                   <ReceivedRow share={share} />
@@ -229,7 +229,7 @@ function SentTab({ actions }: { actions: ShareActions }) {
   return (
     <>
       <PagedList data={data} stale={history.isPlaceholderData} busy={history.isFetching} page={page} onPageChange={changePage}>
-        <ul className="flex flex-col gap-2.5 md:hidden">
+        <ul className="flex flex-col gap-2.5 lg:hidden">
           {data.items.map((share) => (
             <li key={share.id}>
               <SentRow share={share} cancelling={actions.cancelling(share.id)} onCancel={() => actions.confirmCancel(share)} />
@@ -372,7 +372,7 @@ interface ShareTableRow {
 
 function ShareTable({ columns, rows }: { columns: string[]; rows: ShareTableRow[] }) {
   return (
-    <div className="hidden overflow-hidden rounded-card bg-card shadow-clay md:block">
+    <div className="hidden overflow-hidden rounded-card bg-card shadow-clay lg:block">
       <table className="w-full table-fixed text-left text-sm">
         <thead>
           <tr className="text-[13px] font-extrabold text-muted-foreground">

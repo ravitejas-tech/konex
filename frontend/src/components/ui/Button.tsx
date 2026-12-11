@@ -32,7 +32,7 @@ const ICON_SIZES: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 20 }
 
 function buttonClasses({ variant = 'primary', size = 'md', block }: StyleProps, className?: string) {
   return clsx(
-    'inline-flex shrink-0 items-center justify-center gap-2 font-extrabold whitespace-nowrap transition focus-ring',
+    'inline-flex min-w-0 shrink-0 items-center justify-center gap-2 font-extrabold transition focus-ring',
     'disabled:cursor-not-allowed disabled:opacity-60 active:translate-y-px',
     VARIANTS[variant],
     SIZES[size],
@@ -45,9 +45,9 @@ function Content({ icon: Icon, iconRight: IconRight, size = 'md', children }: St
   const px = ICON_SIZES[size]
   return (
     <>
-      {Icon && <Icon size={px} strokeWidth={2.4} aria-hidden="true" />}
-      {children}
-      {IconRight && <IconRight size={px} strokeWidth={2.4} aria-hidden="true" />}
+      {Icon && <Icon size={px} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />}
+      {children != null && children !== false && <span className="min-w-0 text-center leading-tight line-clamp-2">{children}</span>}
+      {IconRight && <IconRight size={px} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />}
     </>
   )
 }

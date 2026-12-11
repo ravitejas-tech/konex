@@ -46,7 +46,7 @@ function ContactRow({ contact, from }: { contact: Contact; from: string }) {
 function ContactTable({ contacts, from }: { contacts: Contact[]; from: string }) {
   const navigate = useNavigate()
   return (
-    <div className="hidden overflow-hidden rounded-card bg-card shadow-clay md:block">
+    <div className="hidden overflow-hidden rounded-card bg-card shadow-clay lg:block">
       <table className="w-full table-fixed text-left text-sm">
         <thead>
           <tr className="text-[13px] font-extrabold text-muted-foreground">
@@ -228,7 +228,7 @@ export default function Contacts() {
         aria-busy={contacts.isFetching}
         className={clsx('flex flex-col gap-4 transition-opacity md:gap-5', contacts.isPlaceholderData && 'opacity-60')}
       >
-        <ul className="flex flex-col gap-2.5 md:hidden">
+        <ul className="flex flex-col gap-2.5 lg:hidden">
           {data.items.map((contact) => (
             <li key={contact.id}>
               <ContactRow contact={contact} from={from} />
