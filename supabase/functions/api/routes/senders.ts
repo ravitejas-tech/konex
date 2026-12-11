@@ -7,11 +7,12 @@ import { ApiError, badRequest, internal, notFound } from '../../_shared/http.ts'
 import { bindJSON, fields } from '../../_shared/email/bind.ts'
 import {
   exchangeGmailCode,
-  getGmailProfileEmail,
+  getGoogleAccountEmail,
   GMAIL_OAUTH_STATE_TTL_MS,
   gmailAuthURL,
   gmailRedirectURI,
   randomOAuthStateID,
+  revokeGoogleToken,
 } from '../../_shared/email/oauth.ts'
 import { senderAccessToken, senderTokenApiError } from '../../_shared/email/sender-token.ts'
 import { senderPublicOutput, type SenderRow } from '../../_shared/email/senders.ts'
@@ -92,10 +93,20 @@ senders.patch('/api/senders/:id', requireAuth, async (c) => {
 senders.delete('/api/senders/:id', requireAuth, async (c) => {
   const sender = await findSender(c.req.param('id'), currentUser(c).id)
   if (!sender) throw notFound(NOT_FOUND)
+  let removed: { gmail_refresh_token: string; shared: boolean } | undefined
   try {
-    await sql`delete from public.sender_accounts where id = ${sender.id}`
+    ;[removed] = await sql<{ gmail_refresh_token: string; shared: boolean }[]>`
+      delete from public.sender_accounts s where s.id = ${sender.id}
+      returning s.gmail_refresh_token,
+        exists (select 1 from public.sender_accounts o where lower(o.email) = lower(s.email) and o.id <> s.id) as shared
+    `
   } catch (err) {
     throw internal('Could not delete sender account.', err)
+  }
+  if (removed?.gmail_refresh_token && !removed.shared) {
+    await revokeGoogleToken(removed.gmail_refresh_token).catch((err) =>
+      console.error('could not revoke Google access for a removed sender account', err instanceof Error ? err.message : err)
+    )
   }
   return c.body(null, 204)
 })
@@ -160,7 +171,7 @@ senders.get('/api/senders/gmail/callback', async (c) => {
   }
   let email: string
   try {
-    email = await getGmailProfileEmail(accessToken)
+    email = await getGoogleAccountEmail(accessToken)
   } catch {
     return redirect('error=profile_failed')
   }

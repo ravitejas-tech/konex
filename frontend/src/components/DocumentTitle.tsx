@@ -4,6 +4,8 @@ import { useLocation } from 'react-router-dom'
 // Longest matching prefix wins, so /campaigns/new resolves to "New campaign" before "Campaigns".
 const TITLES: Array<[string, string]> = [
   ['/login', 'Sign in'],
+  ['/privacy', 'Privacy policy'],
+  ['/terms', 'Terms of service'],
   ['/overview', 'Overview'],
   ['/campaigns', 'Campaigns'],
   ['/campaigns/new', 'New campaign'],

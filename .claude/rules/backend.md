@@ -23,7 +23,12 @@ paths:
   Check ids with `isUUID` before querying.
 - The function connects as the database owner and bypasses RLS, so enforce access in code.
 - Gmail: `_shared/gmail.ts` (token refresh, MIME building, sending). Never log tokens. Messages
-  with attachments go through the upload endpoint (`sendGmail` picks it).
+  with attachments go through the upload endpoint (`sendGmail` picks it). Google OAuth asks only for
+  `openid email https://www.googleapis.com/auth/gmail.send` (sensitive, not restricted: no paid security
+  assessment); never ask for `https://mail.google.com/` or other read scopes. The account's address comes
+  from the OpenID userinfo endpoint. Google redirects to `https://konex.spheo.online/oauth/gmail/callback`,
+  which `frontend/vercel.json` forwards to the function (Edge Function secret `GMAIL_REDIRECT_URI`), so every
+  authorized domain is on spheo.online. Removing an email account revokes its Google token.
 - Attachments: private Storage bucket `attachments`, files at `<owner id>/<uuid>/<name>`, listed
   on `email_templates.attachments` and `email_blasts.attachments` as `[{path, name, size, type}]`.
   The browser uploads; campaign routes check each path against `storage.objects`

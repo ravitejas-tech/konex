@@ -26,6 +26,8 @@ function preloadAppPages(): () => void {
 
 const Landing = lazy(() => import('./pages/landing/Landing'))
 const Login = lazy(() => import('./pages/Login'))
+const Privacy = lazy(() => import('./pages/legal/Privacy'))
+const Terms = lazy(() => import('./pages/legal/Terms'))
 const NotFound = appPage(() => import('./pages/NotFound'))
 const Overview = appPage(() => import('./pages/overview/Overview'))
 const Campaigns = appPage(() => import('./pages/campaigns/Campaigns'))
@@ -80,6 +82,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<AppShell />}>
                 <Route path="/overview" element={<Overview />} />

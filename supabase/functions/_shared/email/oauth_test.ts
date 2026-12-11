@@ -11,7 +11,7 @@ Deno.test('gmailAuthURL asks for offline Gmail access with the state', () => {
     prompt: 'consent',
     redirect_uri: 'https://example.supabase.co/functions/v1/api/senders/gmail/callback',
     response_type: 'code',
-    scope: 'https://mail.google.com/',
+    scope: 'openid email https://www.googleapis.com/auth/gmail.send',
     state: 'abc',
   })
 })

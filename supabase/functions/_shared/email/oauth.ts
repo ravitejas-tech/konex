@@ -2,6 +2,7 @@ import { env, functionsURL } from '../env.ts'
 
 export const GMAIL_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
 export const GMAIL_OAUTH_STATE_TTL_MS = 10 * 60 * 1000
+export const GMAIL_SCOPES = 'openid email https://www.googleapis.com/auth/gmail.send'
 
 export interface GmailToken {
   access_token: string
@@ -24,7 +25,7 @@ export function gmailAuthURL(clientId: string, redirectURI: string, state: strin
     ['prompt', 'consent'],
     ['redirect_uri', redirectURI],
     ['response_type', 'code'],
-    ['scope', 'https://mail.google.com/'],
+    ['scope', GMAIL_SCOPES],
     ['state', state],
   ])
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`
@@ -54,15 +55,29 @@ export async function exchangeGmailCode(code: string): Promise<GmailToken> {
   return { access_token: token.access_token, refresh_token: typeof token.refresh_token === 'string' ? token.refresh_token : '' }
 }
 
-export async function getGmailProfileEmail(accessToken: string): Promise<string> {
-  const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
+export async function getGoogleAccountEmail(accessToken: string): Promise<string> {
+  const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
     headers: { Authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(10_000),
   })
   if (response.status !== 200) {
     await response.body?.cancel()
-    throw new Error(`Gmail profile request returned HTTP ${response.status}`)
+    throw new Error(`Google userinfo request returned HTTP ${response.status}`)
   }
   const profile = await response.json()
-  return typeof profile?.emailAddress === 'string' ? profile.emailAddress : ''
+  if (profile?.email_verified !== true || typeof profile?.email !== 'string') return ''
+  return profile.email
+}
+
+export async function revokeGoogleToken(token: string): Promise<void> {
+  const response = await fetch('https://oauth2.googleapis.com/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }),
+    signal: AbortSignal.timeout(10_000),
+  })
+  await response.body?.cancel()
+  if (response.status !== 200 && response.status !== 400) {
+    throw new Error(`Google token revocation returned HTTP ${response.status}`)
+  }
 }

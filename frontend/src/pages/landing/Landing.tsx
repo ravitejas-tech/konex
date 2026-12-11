@@ -109,7 +109,7 @@ const PROGRESS_POINTS = [
 const FAQ = [
   {
     q: 'Do emails really come from my Gmail?',
-    a: 'Yes. You connect your Gmail once in Settings, and everything you send goes out from that address. Replies come back to your inbox like any other email.',
+    a: "Yes. You connect your Gmail once in Settings, and everything you send goes out from that address. Konex asks Google for two things only: permission to send email as you, and your email address. It can't read your inbox. Replies come back to you like any other email.",
   },
   {
     q: 'How many emails can I send?',
@@ -628,7 +628,9 @@ function Footer() {
       <span>
         <b className="text-foreground">Konex</b> · Keeper of Network Email Execution
       </span>
-      <span className="ml-auto">© {new Date().getFullYear()} Konex</span>
+      <span className="ml-auto">© {new Date().getFullYear()} Spheo</span>
+      <Link to="/privacy" className="rounded-[8px] font-bold hover:text-foreground focus-ring">Privacy</Link>
+      <Link to="/terms" className="rounded-[8px] font-bold hover:text-foreground focus-ring">Terms</Link>
       <Link to="/login" className="rounded-[8px] font-extrabold text-primary focus-ring">Sign in</Link>
     </footer>
   )

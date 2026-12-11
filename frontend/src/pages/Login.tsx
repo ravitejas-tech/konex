@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight } from 'lucide-react'
 import { authenticateUser } from '../api/auth'
 import { EMAIL_PATTERN } from '../api/contacts'
@@ -109,6 +109,10 @@ export default function Login() {
 
         <p className="mt-auto pt-8 text-center text-sm leading-relaxed text-muted-foreground md:mt-8 md:pt-0">
           No account yet? Ask someone on your team to add you.
+          <span className="mt-2 flex justify-center gap-4">
+            <Link to="/privacy" className="font-bold hover:text-foreground">Privacy</Link>
+            <Link to="/terms" className="font-bold hover:text-foreground">Terms</Link>
+          </span>
         </p>
       </div>
     </div>
