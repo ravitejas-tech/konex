@@ -1,11 +1,12 @@
 import React from 'react'
-import ReactDOM from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Toaster } from 'react-hot-toast'
 import App from './App'
+import AppToaster from './components/AppToaster'
 import './index.css'
 import { captureInstallPrompt, registerServiceWorker } from './lib/install'
 import { preventPageZoom } from './lib/zoom'
+import { useAuthStore } from './store/auth'
 
 captureInstallPrompt()
 registerServiceWorker()
@@ -18,26 +19,21 @@ for (const queryKey of [['accounts'], ['people'], ['templates', 'all']]) {
   queryClient.setQueryDefaults(queryKey, { staleTime: 5 * 60_000 })
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const tree = (
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />
-      <Toaster
-        position="top-center"
-        toastOptions={{
-          style: {
-            fontFamily: 'Nunito, system-ui, sans-serif',
-            fontWeight: 700,
-            fontSize: '14px',
-            background: '#FFFFFF',
-            color: '#1E2A3B',
-            borderRadius: '18px',
-            boxShadow: '6px 8px 16px rgba(30,42,59,.12), -4px -4px 12px rgba(255,255,255,.9)',
-          },
-          success: { iconTheme: { primary: '#13796F', secondary: '#FFFFFF' } },
-          error: { iconTheme: { primary: '#B0284E', secondary: '#FFFFFF' } },
-        }}
-      />
+      <AppToaster />
     </QueryClientProvider>
-  </React.StrictMode>,
+  </React.StrictMode>
 )
+
+const container = document.getElementById('root')!
+const prerendered = container.dataset.prerendered === window.location.pathname && !useAuthStore.getState().isAuthenticated()
+
+if (prerendered) {
+  hydrateRoot(container, tree)
+} else {
+  container.replaceChildren()
+  createRoot(container).render(tree)
+}

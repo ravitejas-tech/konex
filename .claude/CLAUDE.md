@@ -11,6 +11,15 @@ your own Gmail account. It is **not** a CRM. The whole product is:
 | Templates | Reusable subject + HTML body with `{name}` `{company}` `{email}` `{phone}` `{sender_name}`, plus attached files | `email_templates` |
 | Settings | Email accounts (Gmail OAuth), People (anyone can add or deactivate people), change password | `sender_accounts`, `users` |
 
+The public landing page (`/`) presents Konex to job seekers (switching jobs, laid off, freshers,
+returning after a break) as an email blaster that automates outreach to recruiters. The page shows no
+prices and never mentions getting recruiter/HR contacts or how many; every button opens WhatsApp
+("Get started"), where the team shares pricing. Business plans, offered on WhatsApp only: a pack of 50
+recruiter (HR) contacts (₹50), email blast, meaning Campaigns, as a one-time ₹50 unlock, or both for
+₹90. Prices and the WhatsApp number live in `frontend/src/constants/plans.ts`. The public
+pages are pre-rendered for search engines and AI answer engines (see `.claude/rules/frontend.md`); the site URL
+for canonical links and the sitemap lives in `frontend/src/constants/site.ts`.
+
 Each person's data is their own: every row has an `owner`, and nobody sees another person's
 contacts, templates, campaigns, Gmail accounts or stats. Sharing copies contacts only after the
 receiver accepts.
@@ -43,7 +52,7 @@ Edge Function and ship it safely).
 ```sh
 cd frontend && yarn dev                      # http://localhost:5180 against the hosted project
 cd frontend && node_modules/.bin/tsc -b      # type-check (must be clean)
-cd frontend && node_modules/.bin/vite build  # production build
+cd frontend && node_modules/.bin/vite build && node scripts/prerender.mjs  # production build + pre-rendered public pages
 
 cd supabase/functions/api && deno check index.ts
 cd supabase/functions/api && deno lint ..

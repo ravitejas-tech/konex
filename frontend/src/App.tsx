@@ -51,31 +51,9 @@ function KeepQueryRedirect({ to }: { to: string }) {
   return <Navigate to={`${to}${search}`} replace />
 }
 
-export default function App() {
-  const hasToken = useAuthStore((state) => !!state.token)
-  const setAuth = useAuthStore((state) => state.setAuth)
-  const setToken = useAuthStore((state) => state.setToken)
-  const logout = useAuthStore((state) => state.logout)
-
-  useEffect(() => (hasToken ? preloadAppPages() : undefined), [hasToken])
-
-  useEffect(() => {
-    if (!hasToken) return
-    refreshAuthenticatedUser()
-      .then(({ token, user }) => setAuth(token, user))
-      .catch(() => logout())
-  }, [hasToken, setAuth, logout])
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') useAuthStore.setState({ token: null, user: null })
-      else if (session && event === 'TOKEN_REFRESHED') setToken(session.access_token)
-    })
-    return () => data.subscription.unsubscribe()
-  }, [setToken])
-
+export function AppRoutes() {
   return (
-    <BrowserRouter>
+    <>
       <DocumentTitle />
       <ErrorBoundary>
         <Suspense fallback={null}>
@@ -116,6 +94,36 @@ export default function App() {
           </Routes>
         </Suspense>
       </ErrorBoundary>
+    </>
+  )
+}
+
+export default function App() {
+  const hasToken = useAuthStore((state) => !!state.token)
+  const setAuth = useAuthStore((state) => state.setAuth)
+  const setToken = useAuthStore((state) => state.setToken)
+  const logout = useAuthStore((state) => state.logout)
+
+  useEffect(() => (hasToken ? preloadAppPages() : undefined), [hasToken])
+
+  useEffect(() => {
+    if (!hasToken) return
+    refreshAuthenticatedUser()
+      .then(({ token, user }) => setAuth(token, user))
+      .catch(() => logout())
+  }, [hasToken, setAuth, logout])
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') useAuthStore.setState({ token: null, user: null })
+      else if (session && event === 'TOKEN_REFRESHED') setToken(session.access_token)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [setToken])
+
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   )
 }

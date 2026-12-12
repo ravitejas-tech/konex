@@ -26,6 +26,27 @@ Routes: `/` (public landing page, `src/pages/landing/Landing.tsx`; signed-in peo
 `/login`. Flow routes (`*/new`, `/:id` editors, `/contacts/import`, `/settings/password`) hide the
 mobile tab bar.
 
+## Public pages, pre-rendering and SEO
+
+- `/`, `/privacy` and `/terms` are pre-rendered at build time so search engines and AI crawlers get real HTML.
+  `yarn build` runs `scripts/prerender.mjs` after `vite build`: it renders `AppRoutes` through
+  `src/entry-prerender.tsx` and writes `dist/index.html`, `privacy.html` and `terms.html`, plus `app.html` (the
+  empty shell, `noindex`) that `vercel.json` serves for every other route, `llms.txt`, and, when a site URL is known,
+  `sitemap.xml` and the `Sitemap:` line in `robots.txt`.
+- `main.tsx` hydrates a pre-rendered page (`#root[data-prerendered]` matching the path, signed out) and client-renders
+  everything else. Keep public pages render-safe: no `window`, `document` or `localStorage` during render (only in
+  effects and handlers), and render the same output on the server and the first client render.
+- Landing copy that is also structured data (intro, definition, features, steps, FAQ) lives in
+  `src/pages/landing/content.ts`; the page, the JSON-LD (SoftwareApplication, FAQPage) and `llms.txt` all read
+  it. The landing page, JSON-LD and `llms.txt` carry no prices and no recruiter-contact counts or promises. Change copy there. Titles come from `titleFor()` in `DocumentTitle.tsx`; descriptions and the site
+  URL from `src/constants/site.ts` (`SITE_URL`, else the `SITE_URL` env var, else Vercel's
+  `VERCEL_PROJECT_PRODUCTION_URL`; with none, canonical links and the sitemap are skipped).
+- `index.html` has a `<!--seo-->…<!--/seo-->` block (defaults: title Konex, `noindex`) that the script replaces per
+  page. Keep the markers. A new public page needs an entry in `pages()` in `entry-prerender.tsx`, a description in
+  `PAGE_DESCRIPTIONS`, and a rewrite to its `.html` in `vercel.json`.
+- Wording: one H1 per page, descriptive H2s (questions where natural), FAQ answers that answer in the first sentence
+  and name Konex instead of "it", so search snippets and AI answers can quote them on their own.
+
 ## Data access
 
 - Plain tables (`leads`, `email_templates`, reading `email_blasts` / `email_blast_leads`,
