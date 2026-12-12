@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
@@ -69,6 +69,16 @@ export function ButtonLink({
     <Link className={buttonClasses({ variant, size, block }, className)} {...rest}>
       <Content icon={icon} iconRight={iconRight} size={size}>{children}</Content>
     </Link>
+  )
+}
+
+export function ButtonAnchor({
+  variant, size, icon, iconRight, block, className, children, ...rest
+}: StyleProps & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return (
+    <a className={buttonClasses({ variant, size, block }, className)} {...rest}>
+      <Content icon={icon} iconRight={iconRight} size={size}>{children}</Content>
+    </a>
   )
 }
 

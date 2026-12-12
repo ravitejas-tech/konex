@@ -5,8 +5,16 @@
       "destination": "https://sxvvnuzxtlzcnrznenzw.supabase.co/functions/v1/api/senders/gmail/callback"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ],
   "headers": [

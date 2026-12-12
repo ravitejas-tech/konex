@@ -96,7 +96,9 @@ The landing page (`src/pages/landing/Landing.tsx`) animates on scroll with CSS o
 `useScrollReveal()` adds `data-shown` when it enters the viewport. Ambient float: `float-a|b|c`; a
 drawn line: `draw-in` on an SVG path with `pathLength={1}`. All of it lives in `src/index.css` inside
 `prefers-reduced-motion: no-preference`, so reduced-motion users get the content without movement.
-Keep app screens calm: no scroll reveals inside the signed-in app.
+Hero content above the fold uses the `intro` class instead (a CSS-only load animation, delays via
+`style={after(ms)}`) so it shows at first paint before JavaScript loads. Keep app screens calm: no scroll reveals
+inside the signed-in app.
 
 ## Patterns that every screen follows
 
