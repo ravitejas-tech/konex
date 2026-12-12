@@ -1,4 +1,4 @@
-export { Button, ButtonLink, IconButton, IconLink } from './Button'
+export { Button, ButtonAnchor, ButtonLink, IconButton, IconLink } from './Button'
 export type { ButtonVariant, ButtonSize } from './Button'
 export { Card, IconBlob, StatTile, StatusPill, Avatar } from './Card'
 export { TextField, TextArea, SelectField, SearchField } from './Field'

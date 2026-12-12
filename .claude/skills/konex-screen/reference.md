@@ -9,6 +9,7 @@ Tones come from `src/lib/tones.ts`: `'sky' | 'peach' | 'butter' | 'mint' | 'rose
 | --- | --- | --- |
 | `Button` | `variant?: 'primary' \| 'secondary' \| 'accent' \| 'danger' \| 'ghost'`, `size?: 'sm' \| 'md' \| 'lg'`, `icon?`, `iconRight?` (LucideIcon), `block?`, plus every `<button>` prop | Defaults to `type="button"`, primary, md (44px). Use `lg` (56px) for the main action in an `ActionBar`. |
 | `ButtonLink` | same style props + react-router `LinkProps` | A link that looks like a button. |
+| `ButtonAnchor` | same style props + `<a>` attributes (`href`, `target`, `rel`) | A button-styled plain link: in-page anchors (`#plans`) and external URLs (WhatsApp). |
 | `IconButton` | `icon`, `label` (becomes `aria-label` and `title`), `variant?: 'secondary' \| 'primary' \| 'danger'`, `size?: 'md' \| 'lg'` | 44px clay square. |
 | `IconLink` | `icon`, `label`, `LinkProps` | Used by `PageHeader` for back/close. |
 

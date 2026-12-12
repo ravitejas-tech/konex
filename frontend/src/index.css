@@ -138,6 +138,13 @@ select option {
   }
 }
 
+@keyframes konex-intro {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal] {
     opacity: 0;
@@ -179,6 +186,9 @@ select option {
     --reveal-y: 0px;
     --reveal-scale: 1 0;
     transform-origin: top;
+  }
+  .intro {
+    animation: konex-intro 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms) both;
   }
   .float-a {
     animation: konex-float 6s ease-in-out infinite;
